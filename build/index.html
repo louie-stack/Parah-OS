@@ -1,0 +1,1542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Parah OS · Intelligence</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      fontFamily: {
+        sans: ['Inter','system-ui','sans-serif'],
+        mono: ['"JetBrains Mono"','ui-monospace','monospace'],
+      },
+      colors: {
+        ink:  { 950:'#0a0a0b',900:'#0d0d0e',850:'#111112',800:'#161617',750:'#1b1b1d',700:'#232325',600:'#2c2c2f',500:'#3a3a3d' },
+        fog:  { DEFAULT:'#9d9d9b', bright:'#cfcfcd', dim:'#6c6c6b', faint:'#474746' },
+        line: '#272729',
+        paper:'#fafafa',
+        blue: { DEFAULT:'#2f6bff', 500:'#2f6bff', 600:'#2357e0', 400:'#6aa0ff', dim:'#1b2c5e' },
+      }
+    }
+  }
+}
+</script>
+<style>
+  html,body{height:100%;}
+  body{ -webkit-font-smoothing:antialiased; overflow:hidden; }
+  ::selection{ background:#fafafa; color:#0a0a0b; }
+  .scr::-webkit-scrollbar{ width:8px; height:8px; }
+  .scr::-webkit-scrollbar-thumb{ background:#2c2c2f; border-radius:8px; }
+  .scr::-webkit-scrollbar-thumb:hover{ background:#3a3a3d; }
+  .scr::-webkit-scrollbar-track{ background:transparent; }
+  .scr{ scrollbar-width:thin; scrollbar-color:#2c2c2f transparent; }
+  .tnum{ font-variant-numeric:tabular-nums; }
+  .kicker{ letter-spacing:.22em; }
+
+  @keyframes pulseDot{ 0%,100%{ opacity:1; transform:scale(1);} 50%{ opacity:.3; transform:scale(.8);} }
+  .dot-live{ animation:pulseDot 1.8s ease-in-out infinite; }
+  @keyframes flowIn{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:none;} }
+  .flow{ animation:flowIn .4s ease-out both; }
+  @keyframes sweep{ 0%{ transform:translateX(-100%);} 100%{ transform:translateX(400%);} }
+  .sweep{ animation:sweep 3.2s ease-in-out infinite; }
+  @keyframes flash{ 0%{ background:rgba(250,250,250,.14);} 100%{ background:transparent;} }
+  .flash{ animation:flash .7s ease-out; }
+
+  .panel{ background:linear-gradient(180deg,#121213 0%,#0e0e0f 100%); border:1px solid #272729; }
+  .hairline{ background:#272729; }
+  .grain:before{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:60; opacity:.018;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .view{ display:none; }
+  .view.active{ display:block; }
+  [data-sec]{ scroll-margin-top:64px; }
+  .ftab.on{ color:#fafafa; border-color:#2f6bff; }
+
+  /* ---------- atmosphere ---------- */
+  #bg-fx{ position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; }
+  #bg-fx:before,#bg-fx:after{ content:""; position:absolute; border-radius:50%; filter:blur(100px); }
+  #bg-fx:before{ width:62vw; height:62vw; left:-12vw; top:-22vw; background:radial-gradient(circle,rgba(47,107,255,.26),transparent 62%); animation:drift1 24s ease-in-out infinite alternate; }
+  #bg-fx:after{ width:52vw; height:52vw; right:-12vw; bottom:-18vw; background:radial-gradient(circle,rgba(47,107,255,.14),transparent 62%); animation:drift2 28s ease-in-out infinite alternate; }
+  @keyframes drift1{ to{ transform:translate(7vw,5vh) scale(1.15);} }
+  @keyframes drift2{ to{ transform:translate(-6vw,-4vh) scale(1.12);} }
+  #bg-grid{ position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.6;
+    background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px);
+    background-size:62px 62px;
+    -webkit-mask-image:radial-gradient(ellipse 90% 55% at 50% 0%,#000 25%,transparent 72%);
+            mask-image:radial-gradient(ellipse 90% 55% at 50% 0%,#000 25%,transparent 72%); }
+  body:after{ content:""; position:fixed; inset:0; z-index:1; pointer-events:none; box-shadow:inset 0 0 260px 50px rgba(0,0,0,.55); }
+
+  /* cursor light — sits behind glass, reads as a moving light source */
+  #cursor{ position:fixed; top:0; left:0; width:520px; height:520px; margin:-260px 0 0 -260px; border-radius:50%;
+    pointer-events:none; z-index:5; opacity:0; transition:opacity .4s;
+    background:radial-gradient(circle,rgba(47,107,255,.12),transparent 60%); mix-blend-mode:screen; }
+
+  /* ---------- glass panels ---------- */
+  .panel{ background:linear-gradient(180deg,rgba(21,21,24,.72),rgba(13,13,16,.74)); border:1px solid rgba(255,255,255,.08);
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:inset 0 1px 0 0 rgba(255,255,255,.06), 0 24px 48px -28px rgba(0,0,0,.85);
+    transition:border-color .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s cubic-bezier(.2,.8,.2,1), transform .35s cubic-bezier(.2,.8,.2,1); }
+  .panel:hover{ border-color:rgba(47,107,255,.40);
+    box-shadow:inset 0 1px 0 0 rgba(255,255,255,.08), 0 28px 56px -26px rgba(0,0,0,.9), 0 0 36px -10px rgba(47,107,255,.35); }
+
+  /* refined dividers */
+  .hairline{ background:linear-gradient(90deg,transparent,#2c2c2f 18%,#2c2c2f 82%,transparent); }
+
+  /* CTA glow */
+  button.bg-blue, a.bg-blue{ box-shadow:0 6px 22px -8px rgba(47,107,255,.65); transition:box-shadow .3s, background-color .3s, transform .3s; }
+  button.bg-blue:hover, a.bg-blue:hover{ box-shadow:0 12px 30px -8px rgba(47,107,255,.85); transform:translateY(-1px); }
+
+  /* HUD corner brackets */
+  .hud:before,.hud:after{ content:""; position:absolute; width:13px; height:13px; border-color:rgba(47,107,255,.55); border-style:solid; pointer-events:none; }
+  .hud:before{ top:7px; left:7px; border-width:1px 0 0 1px; }
+  .hud:after{ bottom:7px; right:7px; border-width:0 1px 1px 0; }
+
+  .glow-blue{ text-shadow:0 0 34px rgba(47,107,255,.55); }
+
+  /* scroll reveal */
+  .reveal{ opacity:0; transform:translateY(18px); transition:opacity .8s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1); will-change:opacity,transform; }
+  .reveal.in{ opacity:1; transform:none; }
+
+  /* hero kinetic intro */
+  @keyframes rise{ from{ opacity:0; transform:translateY(24px); } to{ opacity:1; transform:none; } }
+  .intro{ opacity:0; animation:rise .9s cubic-bezier(.2,.85,.2,1) both; }
+
+  /* monitoring marquee */
+  .marquee{ display:inline-flex; align-items:center; white-space:nowrap; will-change:transform; animation:marq 42s linear infinite; }
+  @keyframes marq{ from{ transform:translateX(0); } to{ transform:translateX(-50%); } }
+
+  /* continuous intelligence pipeline */
+  .pipe-node{ position:relative; width:150px; flex:0 0 auto; padding:15px; border-radius:9px;
+    background:linear-gradient(180deg,rgba(21,21,24,.55),rgba(13,13,16,.62)); border:1px solid rgba(255,255,255,.07);
+    backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    transition:border-color .55s cubic-bezier(.2,.8,.2,1), box-shadow .55s, transform .45s, background .55s; }
+  .pipe-node:hover{ transform:translateY(-4px); border-color:rgba(47,107,255,.4); box-shadow:0 26px 50px -28px rgba(0,0,0,.9), 0 0 34px -10px rgba(47,107,255,.4); }
+  .pipe-node.active{ border-color:rgba(47,107,255,.55); background:linear-gradient(180deg,rgba(31,40,68,.5),rgba(13,13,16,.62));
+    box-shadow:inset 0 1px 0 0 rgba(255,255,255,.08), 0 0 38px -8px rgba(47,107,255,.5); }
+  .pipe-node.active .pipe-ic{ color:#6aa0ff; transform:translateY(-1px) scale(1.06); }
+  .pipe-node.active .pipe-num{ color:#6aa0ff; }
+  .pipe-ic{ color:#7b8693; transition:color .5s, transform .5s; }
+  .pipe-conn{ flex:1 1 auto; min-width:20px; align-self:center; position:relative; height:6px; margin:0 2px; }
+  .pipe-conn:before{ content:""; position:absolute; left:0; right:0; top:50%; height:1px; transform:translateY(-.5px);
+    background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(255,255,255,.05)); }
+  .pipe-spark{ position:absolute; top:50%; width:5px; height:5px; margin-top:-2.5px; border-radius:50%;
+    background:#6aa0ff; box-shadow:0 0 9px 1px rgba(47,107,255,.9); animation:travelX 2.6s linear infinite; }
+  @keyframes travelX{ 0%{ left:-6px; opacity:0; } 14%{ opacity:1; } 82%{ opacity:1; } 100%{ left:100%; opacity:0; } }
+
+  /* focus cells */
+  .focus-cell{ position:relative; overflow:hidden; transition:background .45s; }
+  .focus-cell:after{ content:""; position:absolute; left:0; bottom:0; height:2px; width:0; background:#2f6bff; transition:width .55s cubic-bezier(.2,.8,.2,1); }
+  .focus-cell:hover{ background:#161617; }
+  .focus-cell:hover:after{ width:100%; }
+  .focus-ic{ transition:transform .5s cubic-bezier(.2,.8,.2,1), opacity .4s; }
+  .focus-cell:hover .focus-ic{ transform:translateY(-3px); }
+
+  @media (prefers-reduced-motion: reduce){
+    .reveal{ opacity:1; transform:none; } #bg-fx:before,#bg-fx:after{ animation:none; } #cursor{ display:none; } .sweep{ animation:none; }
+    .intro{ opacity:1; animation:none; } .marquee{ animation:none; } .pipe-spark{ display:none; }
+  }
+
+  /* ---------- mobile (desktop layout unchanged at ≥768px) ---------- */
+  @media (max-width: 767px){
+    /* tighter chrome */
+    header{ padding-left:.8rem !important; padding-right:.8rem !important; gap:.5rem !important; }
+    #crumb{ max-width:42vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    /* reclaim horizontal & vertical space */
+    .px-8{ padding-left:1.1rem !important; padding-right:1.1rem !important; }
+    .py-20{ padding-top:2.75rem !important; padding-bottom:2.75rem !important; }
+    .py-16{ padding-top:2.5rem !important; padding-bottom:2.5rem !important; }
+    .py-24{ padding-top:3rem !important; padding-bottom:3rem !important; }
+    /* hero scales down a touch */
+    #hero h1{ font-size:2.5rem !important; }
+    /* positioning map: swipeable, not squished */
+    #posmap-panel{ overflow-x:auto; }
+    #posmap-panel .pm-stage{ min-width:440px; }
+    /* a hint that wide tables scroll sideways */
+    .scr{ scrollbar-width:thin; }
+  }
+</style>
+</head>
+<body class="bg-ink-950 text-fog font-sans text-[13px] flex flex-col h-screen overflow-hidden grain">
+
+<div id="bg-fx"></div>
+<div id="bg-grid"></div>
+<div id="cursor"></div>
+
+<!-- ============================ CLIENT CALL BRIEF MODAL ============================ -->
+<div id="brief-modal" class="fixed inset-0 z-50 hidden">
+  <div class="absolute inset-0 bg-ink-950/80 backdrop-blur-sm" onclick="closeBrief()"></div>
+  <div class="relative h-full overflow-y-auto scr py-10 px-4">
+    <div class="relative max-w-[760px] mx-auto panel rounded-lg p-7 sm:p-9">
+      <button onclick="closeBrief()" aria-label="Close" class="absolute top-4 right-4 w-8 h-8 rounded-full border border-line text-fog hover:text-paper hover:border-fog transition flex items-center justify-center text-[16px] leading-none">×</button>
+      <div class="flex flex-wrap items-start justify-between gap-3 border-b border-line pb-5 mb-6 pr-10">
+        <div>
+          <div class="text-[10px] font-mono uppercase kicker text-blue-400 mb-1">Client call brief</div>
+          <h2 class="text-[22px] font-bold text-paper tracking-tight">Salt &amp; Stone — Client Call Brief</h2>
+          <div class="text-[11px] font-mono text-fog-dim mt-1">Prepared for the week of Jun 16 · auto-drafted, analyst-reviewed</div>
+        </div>
+        <button onclick="openReport('brief')" class="shrink-0 text-[11px] font-mono uppercase kicker font-semibold text-white bg-blue hover:bg-blue-600 rounded px-3 py-1.5 transition">Export PDF</button>
+      </div>
+
+      <div class="text-[11px] font-mono uppercase kicker text-blue-400 mb-2">This week's headlines</div>
+      <ul class="space-y-1.5 text-[12.5px] text-fog-bright leading-relaxed mb-6">
+        <li class="flex gap-2"><span class="text-blue-400 shrink-0">▸</span><span>47 new on-site reviews mined · sentiment ▲ 2pt</span></li>
+        <li class="flex gap-2"><span class="text-blue-400 shrink-0">▸</span><span>Lume launched a “Starter Pack” bundle as its hero offer (2d ago)</span></li>
+        <li class="flex gap-2"><span class="text-blue-400 shrink-0">▸</span><span>Native holding 25% subscribe &amp; save (vs our 15%)</span></li>
+        <li class="flex gap-2"><span class="text-blue-400 shrink-0">▸</span><span>Longevity concern signal up — 23 new mentions</span></li>
+      </ul>
+
+      <div class="text-[11px] font-mono uppercase kicker text-blue-400 mb-2">Top 3 insights to discuss</div>
+      <ol class="space-y-2.5 text-[12.5px] text-fog-bright leading-relaxed mb-6">
+        <li class="flex gap-2.5"><span class="font-mono font-bold text-blue-400 shrink-0">1</span><span>The “wears off” objection is now Salt &amp; Stone's #1 conversion blocker (31% of negative reviews). Addressing it on the PDP is the highest-leverage near-term move.</span></li>
+        <li class="flex gap-2.5"><span class="font-mono font-bold text-blue-400 shrink-0">2</span><span>Necessaire's premium bundling pattern is working — and there's matching-scent demand in our reviews (17%). Bundle is the most valuable AOV play in the queue.</span></li>
+        <li class="flex gap-2.5"><span class="font-mono font-bold text-blue-400 shrink-0">3</span><span>Subscription gap vs Native (15% vs 25% offer) is widening. Without intervention, expect retention erosion in Q3.</span></li>
+      </ol>
+
+      <div class="text-[11px] font-mono uppercase kicker text-blue-400 mb-2">Tests ready for client approval</div>
+      <div class="space-y-2 mb-6">
+        <div class="bg-ink-850 rounded p-3 flex flex-wrap items-center justify-between gap-2"><div class="text-[12px] text-paper"><span class="font-mono text-fog-bright">A-001</span> · PDP longevity reframe</div><div class="text-[11px] font-mono"><span class="text-blue-400">+6–9% ATC</span> <span class="text-fog-dim">· ready to build</span></div></div>
+        <div class="bg-ink-850 rounded p-3 flex flex-wrap items-center justify-between gap-2"><div class="text-[12px] text-paper"><span class="font-mono text-fog-bright">A-002</span> · Signature scent set bundle</div><div class="text-[11px] font-mono"><span class="text-blue-400">+12–18% AOV</span> <span class="text-fog-dim">· ready to build</span></div></div>
+        <div class="bg-ink-850 rounded p-3 flex flex-wrap items-center justify-between gap-2"><div class="text-[12px] text-paper"><span class="font-mono text-fog-bright">A-003</span> · Subscribe &amp; save buy box</div><div class="text-[11px] font-mono"><span class="text-blue-400">+3–5pt sub rate</span> <span class="text-fog-dim">· ready to build</span></div></div>
+      </div>
+
+      <div class="text-[11px] font-mono uppercase kicker text-blue-400 mb-2">Open questions</div>
+      <ul class="space-y-1.5 text-[12.5px] text-fog-bright leading-relaxed mb-6">
+        <li class="flex gap-2"><span class="text-fog shrink-0">▸</span><span>Do we want to defend or match Native's 25% subscribe offer?</span></li>
+        <li class="flex gap-2"><span class="text-fog shrink-0">▸</span><span>Is the post-acquisition (Advent) Q3 plan locked? Affects test sequencing.</span></li>
+        <li class="flex gap-2"><span class="text-fog shrink-0">▸</span><span>Confirmed budget for net-new landing pages this quarter?</span></li>
+      </ul>
+
+      <div class="text-[11px] font-mono uppercase kicker text-blue-400 mb-2">Risks</div>
+      <ul class="space-y-1.5 text-[12.5px] text-fog-bright leading-relaxed mb-6">
+        <li class="flex gap-2"><span class="text-fog shrink-0">▸</span><span>Necessaire continuing to push duo/trio merchandising could erode bundle differentiation if we delay.</span></li>
+        <li class="flex gap-2"><span class="text-fog shrink-0">▸</span><span>Longevity narrative needs careful copy to avoid undermining the luxury positioning.</span></li>
+        <li class="flex gap-2"><span class="text-fog shrink-0">▸</span><span>Retail/Sephora rating drag from “wears off” reviews could affect retail negotiations.</span></li>
+      </ul>
+
+      <div class="text-[11px] font-mono uppercase kicker text-blue-400 mb-2">Recommended next action</div>
+      <div class="panel rounded border-l-[3px] border-l-blue p-4 text-[12.5px] text-fog-bright leading-relaxed">Approve <span class="text-paper font-semibold">A-001</span> (PDP longevity test) as fastest-to-ship. Concurrently scope build for <span class="text-paper font-semibold">A-002</span> (scent set bundle) targeting a July launch. Review the subscription-gap decision before the next call.</div>
+
+      <div class="text-[10px] font-mono text-fog-dim mt-8 pt-4 border-t border-line">Source-backed throughout · all evidence trails available in workspace · Parah POV reviewed</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ TOP BAR ============================ -->
+<header class="shrink-0 z-30 bg-ink-950 border-b border-line h-14 flex items-center px-5 gap-4">
+  <div class="flex items-center gap-3 pr-5 border-r border-line">
+    <!-- Parah logo -->
+    <svg class="h-[22px] w-auto shrink-0" viewBox="0 0 364 132" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Parah">
+      <path d="M163.01 50.507H171.074C174.446 50.507 177.332 49.8813 179.695 48.6299C182.059 47.3784 183.867 45.6403 185.084 43.4155C186.3 41.1907 186.926 38.6531 186.926 35.7678C186.926 32.8825 186.3 30.3448 185.084 28.12C183.867 25.8952 182.094 24.1571 179.765 22.8709C177.436 21.6195 174.585 20.959 171.248 20.959H154.215V65.003H162.975V50.507H163.01ZM169.719 28.1896C171.596 28.1896 173.125 28.5024 174.342 29.1629C175.559 29.7886 176.463 30.6925 177.054 31.8049C177.645 32.952 177.957 34.2382 177.957 35.7678C177.957 37.2626 177.645 38.5835 177.054 39.7307C176.463 40.8778 175.559 41.7817 174.342 42.4422C173.125 43.1026 171.596 43.4155 169.753 43.4155H163.01V28.1896H169.719Z" fill="white"/>
+      <path d="M214.736 54.6438L218.143 65.003H227.529L212.198 20.959H201.074L185.779 65.003H195.165L198.572 54.6438H214.736ZM206.463 30.6229H206.81L212.442 47.726H200.831L206.463 30.6229Z" fill="white"/>
+      <path d="M241.816 49.1861H249.116L257.598 65.003H267.332L257.911 47.7608C258.12 47.6913 258.294 47.587 258.502 47.4827C260.866 46.3703 262.674 44.7712 263.89 42.6855C265.142 40.5997 265.733 38.0969 265.733 35.2116C265.733 32.3611 265.107 29.8582 263.89 27.7029C262.674 25.5824 260.901 23.9138 258.572 22.7319C256.243 21.5499 253.392 20.959 250.055 20.959H233.021V65.003H241.781V49.1861H241.816ZM248.491 28.1896C250.368 28.1896 251.897 28.4677 253.114 29.0239C254.331 29.5801 255.234 30.3796 255.825 31.4225C256.416 32.4653 256.729 33.7516 256.729 35.2116C256.729 36.7064 256.416 37.9578 255.825 39.0007C255.234 40.0088 254.331 40.7736 253.114 41.295C251.897 41.8164 250.368 42.0598 248.525 42.0598H241.781V28.1896H248.491Z" fill="white"/>
+      <path d="M282.87 54.6438H299L302.407 65.003H311.793L296.497 20.959H285.373L270.078 65.003H279.464L282.87 54.6438ZM290.761 30.6229H291.109L296.741 47.726H285.13L290.761 30.6229Z" fill="white"/>
+      <path d="M345.582 65.003H354.377V20.959H345.582V39.3483H326.115V20.959H317.32V65.003H326.115V46.6136H345.582V65.003Z" fill="white"/>
+      <path d="M174.655 102.964H184.389C184.354 104.806 183.937 106.44 183.137 107.83C182.303 109.29 181.121 110.438 179.557 111.202C177.992 112.002 176.15 112.384 173.995 112.384C171.631 112.384 169.545 111.793 167.772 110.646C165.999 109.499 164.643 107.796 163.67 105.606C162.697 103.381 162.21 100.704 162.21 97.5407C162.21 94.3773 162.697 91.7006 163.705 89.5105C164.678 87.3205 166.069 85.6519 167.807 84.5048C169.545 83.3576 171.596 82.8014 173.89 82.8014C175.142 82.8014 176.289 82.9752 177.332 83.2881C178.375 83.6009 179.313 84.0528 180.113 84.6786C180.912 85.3043 181.642 85.9995 182.198 86.8686C182.789 87.7377 183.241 88.711 183.554 89.7886H192.488C192.175 87.5986 191.515 85.6172 190.437 83.8095C189.36 82.0019 188.004 80.4376 186.335 79.1166C184.667 77.7956 182.789 76.7875 180.634 76.0575C178.514 75.3275 176.185 74.9799 173.716 74.9799C170.831 74.9799 168.12 75.5013 165.652 76.5094C163.183 77.5175 160.993 79.0123 159.151 80.959C157.309 82.9057 155.849 85.3043 154.84 88.0853C153.798 90.8663 153.276 94.0644 153.276 97.6449C153.276 102.303 154.145 106.301 155.883 109.673C157.621 113.045 160.02 115.652 163.114 117.46C166.208 119.302 169.823 120.206 173.89 120.206C177.575 120.206 180.808 119.476 183.659 117.981C186.509 116.486 188.734 114.366 190.368 111.585C192.001 108.804 192.801 105.536 192.801 101.712V96.2892H174.586V102.964H174.655Z" fill="white"/>
+      <path d="M225.617 102.129C227.981 101.017 229.788 99.418 231.005 97.3322C232.256 95.2465 232.847 92.7436 232.847 89.8583C232.847 87.0078 232.222 84.5049 231.005 82.3496C229.788 80.2291 228.015 78.5605 225.686 77.3786C223.357 76.1967 220.507 75.6057 217.17 75.6057H200.136V119.615H208.896V103.798H216.196L224.678 119.615H234.412L224.991 102.373C225.234 102.303 225.408 102.234 225.617 102.129ZM208.931 82.8363H215.605C217.482 82.8363 219.012 83.1144 220.229 83.6706C221.445 84.2268 222.349 85.0263 222.94 86.0692C223.531 87.1121 223.844 88.3983 223.844 89.8583C223.844 91.3531 223.531 92.6045 222.94 93.6474C222.349 94.6555 221.445 95.4203 220.229 95.9417C219.012 96.4632 217.482 96.7065 215.64 96.7065H208.896V82.8363H208.931Z" fill="white"/>
+      <path d="M269.73 77.6566C266.637 75.8837 263.16 74.9799 259.302 74.9799C255.408 74.9799 251.932 75.8837 248.838 77.6566C245.744 79.4294 243.311 82.0019 241.503 85.3738C239.696 88.7458 238.827 92.813 238.827 97.6102C238.827 102.373 239.73 106.44 241.503 109.812C243.311 113.184 245.744 115.756 248.838 117.564C251.932 119.337 255.408 120.241 259.302 120.241C263.16 120.241 266.637 119.337 269.73 117.564C272.824 115.791 275.258 113.219 277.065 109.847C278.873 106.475 279.777 102.407 279.777 97.6102C279.777 92.813 278.873 88.7805 277.065 85.3738C275.258 82.0366 272.824 79.4294 269.73 77.6566ZM269.452 105.71C268.479 107.9 267.123 109.603 265.385 110.716C263.647 111.863 261.631 112.419 259.302 112.419C257.007 112.419 254.956 111.863 253.218 110.716C251.48 109.568 250.124 107.9 249.151 105.71C248.178 103.52 247.691 100.808 247.691 97.6102C247.691 94.4121 248.178 91.7006 249.151 89.5105C250.124 87.3205 251.48 85.6172 253.218 84.5048C254.956 83.3576 256.973 82.8014 259.302 82.8014C261.596 82.8014 263.647 83.3576 265.385 84.5048C267.123 85.6519 268.479 87.3205 269.452 89.5105C270.426 91.7006 270.912 94.4121 270.912 97.6102C270.878 100.808 270.426 103.52 269.452 105.71Z" fill="white"/>
+      <path d="M314.331 103.52C314.331 105.258 313.948 106.788 313.183 108.143C312.419 109.499 311.341 110.577 309.95 111.341C308.56 112.106 306.891 112.489 305.014 112.489C303.137 112.489 301.503 112.106 300.113 111.341C298.722 110.577 297.645 109.499 296.88 108.143C296.115 106.788 295.733 105.258 295.733 103.52V75.6057H286.973V104.25C286.973 107.448 287.737 110.229 289.232 112.628C290.727 115.026 292.847 116.903 295.559 118.224C298.27 119.58 301.434 120.241 305.084 120.241C308.699 120.241 311.897 119.58 314.609 118.224C317.32 116.869 319.441 115.026 320.935 112.628C322.43 110.229 323.195 107.413 323.195 104.25V75.6057H314.435V103.52H314.331Z" fill="white"/>
+      <path d="M362.059 82.7321C360.843 80.5073 359.07 78.7692 356.741 77.483C354.411 76.2315 351.561 75.571 348.224 75.571H331.19V119.615H339.95V105.119H348.015C351.387 105.119 354.272 104.493 356.636 103.242C359 101.99 360.808 100.252 362.024 98.0276C363.241 95.8028 363.867 93.2651 363.867 90.3798C363.902 87.5293 363.276 84.9569 362.059 82.7321ZM353.994 94.3427C353.403 95.4899 352.5 96.3937 351.283 97.0542C350.066 97.7147 348.537 98.0276 346.694 98.0276H339.95V82.8364H346.625C348.502 82.8364 350.031 83.1493 351.248 83.8097C352.465 84.4355 353.369 85.3393 353.96 86.4517C354.551 87.5988 354.863 88.885 354.863 90.4146C354.898 91.8746 354.585 93.1956 353.994 94.3427Z" fill="white"/>
+      <path d="M132.832 35.1275C125.382 33.1181 118.896 34.6437 112.633 36.1694C112.262 36.2438 111.891 36.3555 111.521 36.4299C118.044 29.6574 122.047 20.429 122.047 10.2331C122.047 6.69804 121.565 3.23739 120.638 0C116.191 15.8892 101.662 27.5364 84.4282 27.5364H51.3314C34.0974 27.5364 19.569 15.8892 15.1215 0C14.1949 3.23739 13.7131 6.69804 13.7131 10.2331C13.7131 20.3918 17.7158 29.6202 24.2388 36.4299C23.8682 36.3555 23.4976 36.2438 23.1269 36.1694C16.8634 34.681 10.3775 33.1181 2.92793 35.1275L0 35.9089L0.555936 38.923C0.630061 39.2952 1.29719 42.7558 3.66918 46.5886C6.93067 51.8354 11.7858 55.1844 17.7158 56.2635C19.7172 56.6356 21.5703 56.8217 23.3493 56.8217C26.6108 56.8217 29.5017 56.1891 32.0961 54.9239C31.6884 61.5847 33.245 67.3897 33.9862 70.1061L34.0233 70.1806C35.3946 74.7576 37.3219 78.888 39.212 82.8696C40.4722 85.5861 41.6952 88.1536 42.733 90.8328C43.9931 94.0702 43.6966 97.6053 43.4001 101.364C43.2148 103.708 42.9924 106.127 43.1777 108.62C43.2148 110.034 43.8448 111.299 44.8455 112.229C42.8812 116.806 44.3266 120.155 45.5497 121.904C47.9958 125.477 51.4426 128.156 55.7789 129.905C59.4481 131.393 63.6362 132.1 67.9354 131.989C68.2319 131.989 68.5284 131.989 68.8249 131.989C72.8276 131.989 76.7192 131.282 80.1289 129.905C84.4652 128.156 87.9121 125.477 90.3582 121.904C91.6183 120.155 93.0637 116.806 91.0624 112.229C92.063 111.262 92.6931 110.034 92.7302 108.62C92.9155 106.127 92.6931 103.708 92.5078 101.364C92.2113 97.6053 91.9148 94.0702 93.1749 90.8328C94.2127 88.1536 95.3987 85.5861 96.6959 82.8696C98.549 78.888 100.513 74.7576 101.885 70.1806L101.922 70.1061C102.663 67.3897 104.22 61.5847 103.812 54.9239C106.369 56.1891 109.26 56.8217 112.559 56.8217C114.338 56.8217 116.191 56.6356 118.192 56.2635C124.122 55.1844 128.977 51.8354 132.239 46.5886C134.611 42.7558 135.278 39.3324 135.352 38.923L135.908 35.9089L132.832 35.1275ZM18.8277 49.7515C12.5271 48.598 9.48798 44.0954 8.07961 40.9325C12.6383 40.4859 16.9746 41.5278 21.5703 42.6442C25.5731 43.6117 29.6129 44.5792 33.9862 44.6164C31.0212 48.5608 27.3891 51.3144 18.8277 49.7515ZM86.0589 107.429L79.4989 107.466L83.6499 112.75C85.3547 115.057 85.7624 116.881 84.8729 118.109L84.8359 118.146C81.5744 122.872 75.2738 125.588 67.9725 125.365H67.8613H67.7501C60.4488 125.588 54.1111 122.872 50.8867 118.146L50.8496 118.109C49.9601 116.881 50.3678 115.057 52.0727 112.75L56.2237 107.466L49.6636 107.429C49.6266 105.68 49.7748 103.894 49.9231 101.959C50.2566 97.8286 50.6643 93.1027 48.8483 88.4513C47.7364 85.5488 46.4021 82.758 45.142 80.0416C43.2889 76.0972 41.547 72.4132 40.3239 68.32C39.212 64.2268 36.5065 54.1425 41.4728 45.4722C41.5099 45.435 41.547 45.3978 41.547 45.3606C42.0658 44.5792 42.5847 43.7977 43.0665 43.0907C44.8455 42.2721 50.5531 40.0766 55.3712 42.7186C60.5229 45.5467 63.7103 53.361 64.5627 65.3431C65.6005 79.6322 69.5662 89.0467 76.3856 93.326C79.3877 95.2238 82.4268 95.7447 84.91 95.7447C85.1324 95.7447 85.3177 95.7447 85.503 95.7447C85.4289 97.903 85.6142 99.9868 85.7624 101.922C85.9477 103.857 86.1331 105.68 86.0589 107.429ZM116.895 49.7515C108.333 51.3144 104.701 48.5608 101.736 44.6164C106.11 44.542 110.149 43.5745 114.152 42.6442C118.711 41.5651 123.084 40.5231 127.643 40.9325C126.235 44.0954 123.195 48.598 116.895 49.7515Z" fill="white"/>
+    </svg>
+    <span class="text-fog-dim font-light text-[15px] leading-none">/</span>
+    <span class="font-medium text-fog text-[14px] leading-none">OS</span>
+  </div>
+  <nav class="flex items-center gap-1 text-[12px] font-medium">
+    <button onclick="go('home')" id="nav-home" class="px-3 py-1.5 rounded-sm text-paper hover:text-paper transition">Portfolio</button>
+    <span class="text-fog-faint" id="crumb-sep" style="display:none">/</span>
+    <span id="crumb" class="px-1 py-1.5 text-fog" style="display:none"></span>
+  </nav>
+
+  <div class="flex-1"></div>
+
+  <span class="hidden lg:inline text-[10px] font-mono uppercase kicker text-fog-dim border border-line rounded-full px-2.5 py-1">Demo workspace · sample data</span>
+  <span class="hidden md:inline w-px h-5 bg-line"></span>
+  <div class="hidden md:flex items-center gap-2 text-[11px] font-mono">
+    <span class="w-1.5 h-1.5 rounded-full bg-blue dot-live"></span>
+    <span class="text-fog-dim">last scan</span>
+    <span id="sync" class="text-paper">14m ago</span>
+  </div>
+  <span class="hidden md:inline w-px h-5 bg-line"></span>
+  <div class="flex items-center gap-2">
+    <span class="text-[11px] text-fog hidden lg:inline">A. Cowan</span>
+    <div class="w-7 h-7 rounded-full bg-paper text-ink-950 flex items-center justify-center font-bold text-[11px]">AC</div>
+  </div>
+</header>
+
+<!-- ============================ APP BODY ============================ -->
+<div class="flex flex-1 min-h-0 relative z-10">
+
+  <!-- ============ LEFT RAIL : CLIENTS ============ -->
+  <aside class="w-[228px] shrink-0 bg-ink-900 border-r border-line flex flex-col overflow-y-auto scr hidden md:flex">
+    <div class="px-4 pt-4 pb-2 flex items-center justify-between">
+      <span class="text-[10px] font-mono uppercase kicker text-fog-dim">Portfolio</span>
+      <span class="text-[10px] font-mono text-fog">7</span>
+    </div>
+    <div id="clients" class="px-2 space-y-0.5"></div>
+
+    <div class="px-4 pt-5 pb-2 mt-2 border-t border-line">
+      <span class="text-[10px] font-mono uppercase kicker text-fog-dim">Engagement</span>
+    </div>
+    <div class="px-4 pb-4 space-y-2.5 text-[11px]">
+      <div class="flex items-center justify-between"><span class="text-fog-dim">Active monitors</span><span class="font-mono text-paper tnum">7</span></div>
+      <div class="flex items-center justify-between"><span class="text-fog-dim">Reviews / portfolio</span><span class="font-mono text-paper tnum">1,488</span></div>
+      <div class="flex items-center justify-between"><span class="text-fog-dim">Tests shipped QTD</span><span class="font-mono text-paper tnum">34</span></div>
+      <div class="flex items-center justify-between"><span class="text-fog-dim">Avg verified lift</span><span class="font-mono text-paper tnum">+9.4%</span></div>
+    </div>
+
+    <div class="mt-auto p-4 border-t border-line">
+      <div class="text-[10px] font-mono text-fog-dim leading-relaxed">Parah OS · v1.0<br>Intelligence module</div>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="flex-1 overflow-y-auto scr relative z-10">
+
+    <!-- ================= VIEW: HOME / MISSION CONTROL ================= -->
+    <section id="view-home" class="view active">
+      <!-- HERO -->
+      <div id="hero" class="relative border-b border-line overflow-hidden">
+        <div class="absolute inset-0 opacity-[0.04]" style="background-image:radial-gradient(circle at 1px 1px,#fafafa 1px,transparent 0);background-size:34px 34px;"></div>
+        <div class="relative max-w-[1100px] mx-auto px-8 py-20">
+          <div class="intro flex items-center gap-3 text-[11px] font-mono uppercase kicker text-fog-dim mb-8" style="animation-delay:0s">
+            <span class="w-8 h-px bg-fog-faint"></span> Intelligence Layer
+          </div>
+          <h1 class="font-extrabold tracking-[-0.035em] leading-[0.95] text-paper text-[clamp(3rem,7.2vw,6.6rem)] max-w-4xl">
+            <span class="block intro" style="animation-delay:.12s">We turn traffic</span>
+            <span class="block intro" style="animation-delay:.26s">into <span class="italic font-light text-blue-400 glow-blue">sales.</span></span>
+          </h1>
+          <p class="intro mt-7 text-[17px] md:text-[19px] text-fog leading-relaxed max-w-2xl font-light" style="animation-delay:.42s">
+            Parah OS is the always-on intelligence layer behind every engagement — competitor
+            monitoring, review mining, and test ideation, refreshed continuously and traced
+            to the source. Pick a client to open their live workspace.
+          </p>
+          <div class="intro mt-9 flex flex-wrap items-center gap-3" style="animation-delay:.56s">
+            <button onclick="go('saltstone')" class="bg-blue text-white font-semibold text-[13px] px-5 py-2.5 hover:bg-blue-600 transition">Open Salt &amp; Stone workspace →</button>
+            <span class="text-[12px] font-mono text-fog-dim">1 live · 6 provisioning</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- MONITORING MARQUEE -->
+      <div class="border-b border-line py-3 overflow-hidden">
+        <div id="marq" class="marquee text-[11px] font-mono uppercase kicker"></div>
+      </div>
+
+      <!-- LATEST PORTFOLIO SIGNALS -->
+      <div class="max-w-[1100px] mx-auto px-8 py-16 border-b border-line">
+        <div class="flex items-end justify-between mb-7">
+          <div>
+            <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-3">Latest portfolio signals</div>
+            <h2 class="text-[26px] font-bold text-paper tracking-tight">What the system surfaced this week.</h2>
+          </div>
+          <div class="hidden md:flex items-center gap-1.5 text-[11px] font-mono text-fog-dim"><span class="w-1.5 h-1.5 rounded-full bg-blue dot-live"></span>last scan 14m ago</div>
+        </div>
+        <div id="home-signals" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4"></div>
+        <div id="home-decisions" class="grid sm:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- HOW IT WORKS -->
+      <div class="max-w-[1100px] mx-auto px-8 py-16 border-b border-line">
+        <div class="flex items-end justify-between mb-9">
+          <div>
+            <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-3">How it works</div>
+            <h2 class="text-[26px] font-bold text-paper tracking-tight">A continuous intelligence pipeline.</h2>
+          </div>
+          <div class="hidden md:flex items-center gap-1.5 text-[11px] font-mono text-fog-dim"><span class="w-1.5 h-1.5 rounded-full bg-blue dot-live"></span>running now</div>
+        </div>
+        <div id="home-pipeline" class="flex items-stretch overflow-x-auto scr pb-2"></div>
+      </div>
+
+      <!-- FOCUS AREAS -->
+      <div class="max-w-[1100px] mx-auto px-8 py-16 border-b border-line">
+        <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-3">Focus areas</div>
+        <h2 class="text-[26px] font-bold text-paper tracking-tight mb-9">Where the intelligence gets applied.</h2>
+        <div id="focus" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-px bg-line border border-line"></div>
+      </div>
+
+      <!-- PORTFOLIO STRIP -->
+      <div class="max-w-[1100px] mx-auto px-8 py-16">
+        <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-3">Portfolio</div>
+        <h2 class="text-[26px] font-bold text-paper tracking-tight mb-2">Seven brands under continuous watch.</h2>
+        <p class="text-fog mb-8 max-w-2xl">One workspace per client. Each scans its own competitive set, mines its own reviews, and maintains its own ranked actionables. Select any client from the rail.</p>
+        <div id="home-clients" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
+
+      <div class="border-t border-line px-8 py-6 text-center text-[11px] font-mono text-fog-dim">
+        Parah · Conversion Intelligence · Prototype workspace using sample Salt &amp; Stone category intelligence. Automation scope pending.
+      </div>
+    </section>
+
+    <!-- ================= VIEW: SALT & STONE ================= -->
+    <section id="view-saltstone" class="view">
+      <!-- client header -->
+      <div class="border-b border-line bg-ink-900">
+        <div class="px-8 pt-7 pb-0 max-w-[1180px] mx-auto">
+          <div class="flex flex-wrap items-start justify-between gap-5">
+            <div>
+              <div class="flex items-center gap-3 mb-2">
+                <h1 class="text-[30px] font-extrabold tracking-tight text-paper">Salt &amp; Stone</h1>
+                <span class="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase kicker text-paper border border-paper/40 rounded-full px-2.5 py-1"><span class="w-1.5 h-1.5 rounded-full bg-blue dot-live"></span>Live</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-fog font-mono">
+                <span>Premium body care</span><span class="text-fog-faint">·</span>
+                <span>$165M+ FY25 rev</span><span class="text-fog-faint">·</span>
+                <span>~40% DTC</span><span class="text-fog-faint">·</span>
+                <span>founded 2017</span><span class="text-fog-faint">·</span>
+                <span class="text-fog-bright">Acquired by Advent — Mar 2026</span>
+              </div>
+            </div>
+            <!-- live scanning module -->
+            <div class="panel hud rounded px-4 py-3 min-w-[260px]">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[10px] font-mono uppercase kicker text-fog-dim">Scan status</span>
+                <span class="flex items-center gap-1.5 text-[10px] font-mono text-fog"><span class="w-1.5 h-1.5 rounded-full bg-blue dot-live"></span>on schedule</span>
+              </div>
+              <div class="relative h-1 bg-ink-700 rounded overflow-hidden mb-2">
+                <div class="absolute inset-y-0 w-1/4 bg-paper/70 sweep"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-mono">
+                <span class="text-fog-dim">every 6h · last <span class="text-paper" id="ss-last">14m</span> ago</span>
+                <span class="text-fog-dim">next <span class="text-paper" id="ss-next">5h 46m</span></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- section tabs -->
+          <nav class="flex items-center gap-5 mt-6 text-[12px] font-mono overflow-x-auto scr -mb-px">
+            <a href="#sec-snapshot"    class="ftab on whitespace-nowrap border-b-2 border-transparent pb-3 text-fog hover:text-paper transition">Snapshot</a>
+            <a href="#sec-signals"     class="ftab whitespace-nowrap border-b-2 border-transparent pb-3 text-fog hover:text-paper transition">What changed</a>
+            <a href="#sec-reviews"     class="ftab whitespace-nowrap border-b-2 border-transparent pb-3 text-fog hover:text-paper transition">Customer voice</a>
+            <a href="#sec-competitors" class="ftab whitespace-nowrap border-b-2 border-transparent pb-3 text-fog hover:text-paper transition">Competitive</a>
+            <a href="#sec-actions"     class="ftab whitespace-nowrap border-b-2 border-transparent pb-3 text-fog hover:text-paper transition">Action queue</a>
+            <a href="#sec-history"     class="ftab whitespace-nowrap border-b-2 border-transparent pb-3 text-fog hover:text-paper transition">Test history</a>
+            <a href="#sec-reports"     class="ftab whitespace-nowrap border-b-2 border-transparent pb-3 text-fog hover:text-paper transition">Reports</a>
+          </nav>
+        </div>
+      </div>
+
+      <div class="max-w-[1180px] mx-auto px-8 py-8 space-y-12">
+
+        <!-- 1 · EXECUTIVE SNAPSHOT -->
+        <section data-sec id="sec-snapshot">
+          <div class="flex items-end justify-between mb-5">
+            <div>
+              <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-2">Salt &amp; Stone · this week</div>
+              <h2 class="text-[22px] font-bold text-paper tracking-tight">Executive snapshot</h2>
+            </div>
+            <span class="text-[10px] font-mono text-fog-dim hidden md:block">last scan 14m ago</span>
+          </div>
+          <div id="snapshot" class="grid sm:grid-cols-2 gap-3"></div>
+          <div id="decision" class="mt-3"></div>
+          <div id="pov" class="mt-3"></div>
+          <!-- projected portfolio impact -->
+          <div class="panel rounded p-5 mt-3">
+            <div class="flex items-center gap-2 mb-1"><span class="text-[10px] font-mono uppercase kicker text-blue-400">Projected impact · top 3 tests · Q3 2026</span></div>
+            <div class="text-[10px] font-mono text-fog-dim mb-4">modeled from confirmed past lifts × current traffic baseline</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-px bg-line border border-line rounded-md overflow-hidden">
+              <div class="bg-ink-900 p-4">
+                <div class="text-[10px] font-mono uppercase kicker text-fog-dim mb-2">If approved this week</div>
+                <div class="text-[28px] font-bold font-mono text-blue-400 tnum leading-none">$420–580K</div>
+                <div class="text-[11px] font-mono text-fog mt-2">projected Q3 incremental revenue</div>
+              </div>
+              <div class="bg-ink-900 p-4">
+                <div class="text-[10px] font-mono uppercase kicker text-fog-dim mb-2">Cumulative across queue</div>
+                <div class="text-[28px] font-bold font-mono text-blue-400 tnum leading-none">$1.2–1.8M</div>
+                <div class="text-[11px] font-mono text-fog mt-2">modeled annualized impact</div>
+              </div>
+              <div class="bg-ink-900 p-4">
+                <div class="text-[10px] font-mono uppercase kicker text-fog-dim mb-2">Confidence band</div>
+                <div class="text-[28px] font-bold font-mono text-blue-400 tnum leading-none">±18%</div>
+                <div class="text-[11px] font-mono text-fog mt-2">based on prior test variance</div>
+              </div>
+            </div>
+            <div class="text-[10px] font-mono text-fog-dim mt-3 leading-relaxed">Modeled from Salt &amp; Stone trailing 90-day traffic and conversion baseline. Assumes 60% sequential ship rate, midpoint lift estimates, no traffic seasonality adjustment.</div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-px bg-line border border-line mt-5 mb-3">
+            <div class="bg-ink-900 p-4"><div class="text-[26px] font-bold font-mono text-paper tnum leading-none" data-count="5">0</div><div class="text-[10px] font-mono uppercase kicker text-fog-dim mt-2">competitors</div></div>
+            <div class="bg-ink-900 p-4"><div class="text-[26px] font-bold font-mono text-paper tnum leading-none" data-count="20392">0</div><div class="text-[10px] font-mono uppercase kicker text-fog-dim mt-2">on-site reviews</div><div class="text-[10px] font-mono text-blue-400 mt-1">4.9★</div></div>
+            <div class="bg-ink-900 p-4"><div class="text-[26px] font-bold font-mono text-paper tnum leading-none" data-count="12">0</div><div class="text-[10px] font-mono uppercase kicker text-fog-dim mt-2">actionables</div></div>
+            <div class="bg-ink-900 p-4"><div class="text-[26px] font-bold font-mono text-paper tnum leading-none" data-count="7.3">0</div><div class="text-[10px] font-mono uppercase kicker text-fog-dim mt-2">avg ICE</div></div>
+          </div>
+          <div class="panel rounded p-5">
+            <div class="flex items-center gap-2 mb-3"><span class="text-[10px] font-mono uppercase kicker text-fog-dim">Synthesis</span><span class="text-[10px] font-mono text-fog-dim">· auto-generated · 14m ago</span></div>
+            <p id="synth" class="text-[14px] leading-relaxed text-fog-bright"></p>
+          </div>
+        </section>
+
+        <!-- 2 · WHAT CHANGED SINCE LAST SCAN -->
+        <section data-sec id="sec-signals">
+          <div class="flex items-end justify-between mb-5">
+            <div>
+              <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-2">Signal feed</div>
+              <h2 class="text-[22px] font-bold text-paper tracking-tight">What changed since last scan.</h2>
+            </div>
+            <span id="scan-summary" class="text-[10px] font-mono text-fog-dim hidden md:block"></span>
+          </div>
+          <div class="grid lg:grid-cols-[1fr_300px] gap-6">
+            <div id="changes" class="space-y-2"></div>
+            <div class="panel rounded flex flex-col min-h-[240px]">
+              <div class="px-4 h-10 flex items-center justify-between border-b border-line">
+                <span class="text-[10px] font-mono uppercase kicker text-fog-dim">Activity log</span>
+                <span class="flex items-center gap-1.5 text-[10px] font-mono text-fog"><span class="w-1.5 h-1.5 rounded-full bg-blue dot-live"></span>updating</span>
+              </div>
+              <div id="feed" class="flex-1 overflow-y-auto scr p-3 space-y-2.5 font-mono text-[11px] max-h-[300px]"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3 · CUSTOMER VOICE -->
+        <section data-sec id="sec-reviews">
+          <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-2">Customer voice</div>
+          <h2 class="text-[22px] font-bold text-paper tracking-tight mb-2">What 20,000+ reviews are saying.</h2>
+          <p class="text-[11px] font-mono text-fog-dim mb-5">Sources: saltandstone.com 4.9★·20,392 · Sephora 4.5★·5,491 · Amazon 4.3★·297. Themes from a read sample — directional. Jun 2026.</p>
+          <div class="panel rounded p-5 mb-3">
+            <div class="text-[10px] font-mono uppercase kicker text-fog-dim mb-4">Rating by source &amp; sentiment split</div>
+            <div id="sentiment"></div>
+          </div>
+          <div class="grid lg:grid-cols-2 gap-3">
+            <div class="panel rounded p-5">
+              <div class="text-[10px] font-mono uppercase kicker text-fog-dim mb-4 flex items-center gap-1.5"><span class="text-blue-400">▲</span> What customers love</div>
+              <div id="love" class="space-y-2.5"></div>
+            </div>
+            <div class="panel rounded p-5">
+              <div class="text-[10px] font-mono uppercase kicker text-fog-dim mb-4 flex items-center gap-1.5"><span class="text-fog">▼</span> Pain points &amp; objections</div>
+              <div id="pain" class="space-y-2.5"></div>
+            </div>
+          </div>
+          <div class="panel rounded p-5 mt-3">
+            <div class="text-[10px] font-mono uppercase kicker text-fog-dim mb-3">Language patterns · sized by frequency</div>
+            <div id="lang" class="flex flex-wrap gap-2 items-center"></div>
+          </div>
+          <div class="text-[11px] font-mono uppercase kicker text-fog-dim mt-6 mb-3">Representative verbatim</div>
+          <div id="topreviews" class="grid sm:grid-cols-2 gap-3"></div>
+        </section>
+
+        <!-- 4 · COMPETITIVE INTELLIGENCE -->
+        <section data-sec id="sec-competitors">
+          <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-2">Competitive intelligence</div>
+          <h2 class="text-[22px] font-bold text-paper tracking-tight mb-5">The whole category, on one screen.</h2>
+          <div id="posmap-panel" class="panel rounded p-5 mb-3">
+            <div class="text-[10px] font-mono uppercase kicker text-fog-dim mb-4">Positioning map · price vs. sensory/design equity</div>
+            <div class="pm-stage relative h-64 border-l border-b border-line ml-8 mb-6">
+              <span class="absolute -left-8 top-0 text-[9px] font-mono text-fog-dim">premium</span>
+              <span class="absolute -left-8 bottom-0 text-[9px] font-mono text-fog-dim">value</span>
+              <span class="absolute right-0 -bottom-5 text-[9px] font-mono text-fog-dim">high scent/design equity →</span>
+              <span class="absolute left-0 -bottom-5 text-[9px] font-mono text-fog-dim">low</span>
+              <div id="posmap"></div>
+            </div>
+          </div>
+          <div class="panel rounded overflow-hidden mb-3">
+            <div class="px-4 pt-4 pb-1 text-[10px] font-mono uppercase kicker text-fog-dim">Strength heatmap · indexed 0–100 · darker = stronger</div>
+            <div class="overflow-x-auto scr">
+              <table class="w-full text-[12px] min-w-[760px]">
+                <thead>
+                  <tr class="text-[10px] font-mono uppercase kicker text-fog-dim border-b border-line">
+                    <th class="text-left font-medium px-4 py-3">Brand</th>
+                    <th class="text-center font-medium px-2 py-3">Price&nbsp;tier</th>
+                    <th class="text-center font-medium px-2 py-3">Sensory</th>
+                    <th class="text-center font-medium px-2 py-3">Perf.</th>
+                    <th class="text-center font-medium px-2 py-3">Bundling</th>
+                    <th class="text-center font-medium px-2 py-3">Subs.</th>
+                    <th class="text-center font-medium px-2 py-3">Design</th>
+                    <th class="text-center font-medium px-4 py-3">Sentiment</th>
+                  </tr>
+                </thead>
+                <tbody id="matrix" class="divide-y divide-line"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-3 mt-6">Hero product comparison</div>
+          <div id="hero-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6"></div>
+          <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-1">Website &amp; PDP teardown</div>
+          <p class="text-[11px] font-mono text-fog-dim mb-3">Live DTC sites, Jun 2026. * Nécessaire advertises free shipping; threshold not published.</p>
+          <div class="panel rounded overflow-hidden">
+            <div class="overflow-x-auto scr">
+              <table class="w-full text-[12px] min-w-[760px]">
+                <thead>
+                  <tr class="text-[10px] font-mono uppercase kicker text-fog-dim border-b border-line">
+                    <th class="text-left font-medium px-4 py-3 w-[230px]">Attribute</th>
+                    <th class="text-left font-medium px-3 py-3 text-paper">Salt &amp; Stone</th>
+                    <th class="text-left font-medium px-3 py-3">Necessaire</th>
+                    <th class="text-left font-medium px-3 py-3">Native</th>
+                    <th class="text-left font-medium px-4 py-3">Lume</th>
+                  </tr>
+                </thead>
+                <tbody id="webcompare" class="divide-y divide-line"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5 · CRO ACTION QUEUE -->
+        <section data-sec id="sec-actions">
+          <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-2">CRO action queue</div>
+          <h2 class="text-[22px] font-bold text-paper tracking-tight mb-3">The tests this surfaced, ranked to ship.</h2>
+          <p class="text-[13px] text-fog leading-relaxed max-w-3xl mb-4">Ordered by <span class="text-paper font-semibold">ICE</span> — Impact (revenue) × Confidence × Ease, 1–10 each. Each card carries its evidence trail, owner, status and next step. <span class="text-fog-dim">ATC add-to-cart · AOV order value · CVR conversion · LTV lifetime value · PDP product page.</span></p>
+          <div class="grid lg:grid-cols-2 gap-3 mb-6">
+            <div class="panel rounded p-5"><div class="text-[10px] font-mono uppercase kicker text-fog-dim mb-4">Priority by ICE</div><div id="ice-chart" class="space-y-2"></div></div>
+            <div class="panel rounded p-5"><div class="text-[10px] font-mono uppercase kicker text-fog-dim mb-4">Funnel coverage · where each test lands</div><div id="funnel" class="grid grid-cols-5 gap-1.5 items-start"></div></div>
+          </div>
+          <div class="flex items-center gap-3 mb-3">
+            <div class="flex-1 h-px hairline"></div><span class="text-[9px] font-mono uppercase kicker text-fog-dim">Recommended action</span><div class="flex-1 h-px hairline"></div>
+          </div>
+          <div id="top-action" class="mb-5"></div>
+          <div class="flex items-center gap-3 mb-3">
+            <div class="flex-1 h-px hairline"></div><span class="text-[9px] font-mono uppercase kicker text-fog-dim">Queue</span><div class="flex-1 h-px hairline"></div>
+          </div>
+          <div id="action-list" class="grid sm:grid-cols-2 gap-3"></div>
+        </section>
+
+        <!-- 6 · TEST HISTORY -->
+        <section data-sec id="sec-history">
+          <div class="flex items-end justify-between mb-5">
+            <div>
+              <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-2">Track record</div>
+              <h2 class="text-[22px] font-bold text-paper tracking-tight">What's launched and what it returned.</h2>
+            </div>
+            <span class="text-[10px] font-mono text-fog-dim hidden md:block text-right">Last 90 days · 6 launched · 4 confirmed lifts · 2 inconclusive</span>
+          </div>
+          <div id="history" class="space-y-3"></div>
+          <div id="history-summary" class="mt-4"></div>
+        </section>
+
+        <!-- 7 · REPORTS & BRIEFS -->
+        <section data-sec id="sec-reports" class="pb-10">
+          <div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-2">Reports &amp; briefs</div>
+          <h2 class="text-[22px] font-bold text-paper tracking-tight mb-2">Generated deliverables.</h2>
+          <p class="text-[11px] font-mono text-fog-dim mb-5">Built live from this workspace — each opens a print-ready PDF (choose "Save as PDF").</p>
+          <div id="reports" class="grid sm:grid-cols-2 gap-3"></div>
+        </section>
+
+      </div>
+    </section>
+
+    <!-- ================= VIEW: LOCKED CLIENT ================= -->
+    <section id="view-locked" class="view">
+      <div class="max-w-[760px] mx-auto px-8 py-24 text-center">
+        <div class="inline-flex items-center gap-2 text-[10px] font-mono uppercase kicker text-fog-dim border border-line rounded-full px-3 py-1.5 mb-8">
+          <span class="w-1.5 h-1.5 rounded-full bg-fog-dim"></span><span id="locked-status">Provisioning</span>
+        </div>
+        <h1 id="locked-name" class="text-[40px] font-extrabold tracking-tight text-paper mb-4">Client</h1>
+        <p class="text-[16px] text-fog leading-relaxed max-w-lg mx-auto mb-10">
+          The intelligence layer for this account is being provisioned — competitor set, review
+          feeds and the actionable backlog come online once monitoring completes its first full cycle.
+        </p>
+        <div class="grid grid-cols-3 gap-px bg-line border border-line max-w-md mx-auto mb-10">
+          <div class="bg-ink-900 p-4"><div id="lk1" class="text-[22px] font-bold font-mono text-paper tnum leading-none">—</div><div class="text-[10px] font-mono uppercase kicker text-fog-dim mt-2">competitors</div></div>
+          <div class="bg-ink-900 p-4"><div id="lk2" class="text-[22px] font-bold font-mono text-paper tnum leading-none">—</div><div class="text-[10px] font-mono uppercase kicker text-fog-dim mt-2">feeds</div></div>
+          <div class="bg-ink-900 p-4"><div id="lk3" class="text-[22px] font-bold font-mono text-paper tnum leading-none">—</div><div class="text-[10px] font-mono uppercase kicker text-fog-dim mt-2">ready</div></div>
+        </div>
+        <button onclick="go('saltstone')" class="bg-blue text-white font-semibold text-[13px] px-5 py-2.5 hover:bg-blue-600 transition">View a live workspace — Salt &amp; Stone →</button>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const el = (id) => document.getElementById(id);
+
+/* ============================ DATA ============================ */
+const clients = [
+  { id:'saltstone', name:'Salt & Stone', cat:'Premium body care', status:'LIVE',        live:true,  comp:5, feeds:3, ready:5 },
+  { id:'combat',    name:'Combat Iron',  cat:'Sports nutrition',  status:'MONITORING',   live:false, eta:'2d', comp:4, feeds:2, ready:0 },
+  { id:'bounce',    name:'Bounce Nutrition', cat:'Functional snacks', status:'MONITORING', live:false, eta:'3d', comp:5, feeds:2, ready:0 },
+  { id:'grabgreen', name:'Grab Green',   cat:'Home & clean care', status:'MONITORING',   live:false, eta:'4d', comp:6, feeds:3, ready:0 },
+  { id:'strng',     name:'STRNG Seeds',  cat:'Pet & garden',      status:'QUEUED',       live:false, eta:'1w', comp:3, feeds:1, ready:0 },
+  { id:'halcyon',   name:'Halcyon Skin', cat:'Clean skincare',    status:'QUEUED',       live:false, eta:'1w', comp:5, feeds:2, ready:0 },
+  { id:'meridian',  name:'Meridian Coffee', cat:'Specialty CPG',  status:'QUEUED',       live:false, eta:'2w', comp:4, feeds:2, ready:0 },
+];
+
+const focusAreas = [
+  { t:'Conversion Rate Optimization', d:'Surface the friction costing you revenue, then test the fixes that move CVR.' },
+  { t:'Landing Pages & Funnels', d:'Message-matched pages built from what the data says converts.' },
+  { t:'Offer Strategy & Development', d:'Bundles, anchors and incentives engineered to lift AOV.' },
+  { t:'On-Site Merchandising', d:'Cross-sell, collection logic and PDP architecture that sells the next item.' },
+  { t:'Post-Purchase Optimization', d:'One-click upsells and flows that compound revenue after checkout.' },
+  { t:'Subscription Program Optimization', d:'Opt-in, retention and value framing tuned for LTV.' },
+];
+
+const I = (p)=>`<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const ICONS = {
+  scan:   I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/>'),
+  mine:   I('<path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="M2 13l10 5 10-5"/>'),
+  detect: I('<path d="M3 12h3l2.5 7 4-15 2.5 8H21"/>'),
+  gen:    I('<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.8 10.7c.5.5.8 1 .8 1.8h6c0-.8.3-1.3.8-1.8A6 6 0 0 0 12 3Z"/>'),
+  score:  I('<path d="M5 18a8 8 0 1 1 14 0"/><path d="M12 13l4-3.5"/>'),
+  ship:   I('<path d="M7 17 17 7M9 7h8v8"/>'),
+  cro:    I('<path d="M3 17l6-6 4 4 7-7"/><path d="M17 7h4v4"/>'),
+  funnel: I('<path d="M3 5h18l-7 8v6l-4 2v-8L3 5Z"/>'),
+  offer:  I('<path d="M20 13.5 13.5 20a2 2 0 0 1-2.8 0L4 13.3V5a1 1 0 0 1 1-1h8.3l6.7 6.7a2 2 0 0 1 0 2.8Z"/><circle cx="8" cy="8" r="1.2"/>'),
+  merch:  I('<path d="M3 4h18l-1.5 4.5H4.5L3 4Z"/><path d="M5 9v11h14V9M9 20v-6h6v6"/>'),
+  postp:  I('<path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2v-19Z"/><path d="M9 9h6M9 13h4"/>'),
+  sub:    I('<path d="M3.5 12a8.5 8.5 0 0 1 14.4-6.1L21 8"/><path d="M21 4v4h-4"/><path d="M20.5 12a8.5 8.5 0 0 1-14.4 6.1L3 16"/><path d="M3 20v-4h4"/>'),
+};
+const pipeline = [
+  { n:'Scan sources',        s:'Crawl competitor PDPs & review feeds on a schedule', m:'5 sites · 3 feeds', ic:ICONS.scan },
+  { n:'Mine reviews',        s:'Pull, dedupe & store every new review',             m:'20.4k on-site',   ic:ICONS.mine },
+  { n:'Detect patterns',     s:'Cluster themes, track sentiment, flag shifts',       m:'24 signals',      ic:ICONS.detect },
+  { n:'Generate hypotheses', s:'Draft evidence-backed test ideas',                   m:'12 ideas',        ic:ICONS.gen },
+  { n:'Score by ICE',        s:'Rank impact × confidence × ease',                    m:'avg 7.3',         ic:ICONS.score },
+  { n:'Ship to test',        s:'Hand the top plays to the CRO roadmap',              m:'5 ready',         ic:ICONS.ship },
+];
+
+// competitor multi-dimension scores 0-100 + map coords (x = sensory/design equity, y = price tier)
+// scores are Parah analyst indices (0–100) informed by real pricing, PDP & review signal · Jun 2026
+const competitors = [
+  { brand:'Salt & Stone', you:true,  price:'$20', tier:82, sensory:95, perf:62, bundle:70, sub:60, design:95, sent:76, x:92, y:78 },
+  { brand:'Necessaire',   you:false, price:'$24', tier:90, sensory:60, perf:66, bundle:60, sub:45, design:86, sent:74, x:68, y:90 },
+  { brand:'Native',       you:false, price:'$14', tier:32, sensory:58, perf:76, bundle:92, sub:88, design:42, sent:80, x:50, y:28 },
+  { brand:'Lume',         you:false, price:'$15', tier:40, sensory:40, perf:90, bundle:88, sub:80, design:48, sent:78, x:34, y:36 },
+  { brand:'Megababe',     you:false, price:'$14', tier:34, sensory:56, perf:70, bundle:48, sub:64, design:66, sent:74, x:56, y:30 },
+  { brand:'Hume',         you:false, price:'$14', tier:36, sensory:38, perf:72, bundle:90, sub:62, design:52, sent:72, x:28, y:32 },
+];
+
+const heroProducts = [
+  { brand:'Salt & Stone', you:true,  name:'Natural Deodorant', price:'$20', size:'2.6 oz', use:'~$0.27/use', claim:'Award-winning, aluminum-free, 48-hour protection · seaweed, niacinamide & prebiotics', scents:'6 scents', fmt:'Stick · aluminum-free' },
+  { brand:'Necessaire',   you:false, name:'The Deodorant · Mandelic Acid', price:'$24', size:'2.6 oz', use:'~$0.32/use', claim:'No aluminum, baking soda or ozokerite · mandelic acid + niacinamide', scents:'6 scents', fmt:'Stick · baking-soda-free' },
+  { brand:'Native',       you:false, name:'Deodorant',       price:'$14', size:'2.65 oz', use:'~$0.19/use', claim:'Clean. Simple. Effective. Aluminum-free.', scents:'70+ scents', fmt:'Stick · aluminum-free' },
+  { brand:'Lume',         you:false, name:'Whole-Body Deodorant', price:'$15', size:'2.6 oz', use:'~$0.20/use', claim:'72-hour odor control, baking-soda-free, doctor-developed', scents:'7 scents', fmt:'Stick + cream' },
+  { brand:'Megababe',     you:false, name:'The Smoothie Deo', price:'$14', size:'2.6 oz', use:'~$0.19/use', claim:'The original fruit-enzyme deodorant · 72-hour, pH-balancing', scents:'1 signature', fmt:'Stick · aluminum-free' },
+  { brand:'Hume',         you:false, name:'Hume Deodorant',  price:'$14', size:'2.0 oz', use:'~$0.20/use', claim:'Plant-derived, prebiotics + probiotic ferments · microbiome-supporting', scents:'9 scents', fmt:'Stick · plant-based' },
+];
+
+const webCompare = [
+  { a:'Hero deodorant price', ss:'$20', ne:'$24', na:'$14', lu:'$15' },
+  { a:'Free shipping threshold', ss:'$50+', ne:'free*', na:'$10+', lu:'$25+' },
+  { a:'Subscribe & save', ss:'15%', ne:'—', na:'25%', lu:'15% + free ship' },
+  { a:'Bundles / multipacks', ss:'yes', ne:'yes', na:'yes', lu:'yes' },
+  { a:'Scent-finder quiz', ss:'yes', ne:'—', na:'—', lu:'—' },
+  { a:'Scents / SKU breadth', ss:'6', ne:'6', na:'70+', lu:'7' },
+  { a:'On-site reviews', ss:'20k+ · 4.9★', ne:'yes', na:'yes', lu:'yes' },
+  { a:'Cost-per-use anchor shown', ss:'no', ne:'no', na:'no', lu:'no' },
+];
+
+const love = [
+  { theme:'Scent quality — "smells like perfume"', pct:88, q:'I feel like I\'m putting on perfume rather than deodorant' },
+  { theme:'Goes on clean / smooth, no residue',    pct:42, q:"it's smooth (not chalky) and doesn't leave residue" },
+  { theme:'Actually works — odor + sweat control', pct:39, q:'surprised a natural deodorant controls odor this well' },
+  { theme:'Long-lasting / "no need to reapply"',   pct:34, q:'never had to reapply, even after multiple classes' },
+  { theme:'Non-irritating / gentle on skin',       pct:27, q:'aluminum-free and my sensitive skin is fine' },
+];
+const pain = [
+  { theme:'Longevity — "wears off" by end of day', pct:31, q:'smells good but has no lasting power' },
+  { theme:'Residue / transfer / staining',         pct:22, q:'leaves white residue and transfers to clothes' },
+  { theme:'Scent fades fast (or too strong)',       pct:17, q:'the scent lasts a few minutes and it\'s gone' },
+  { theme:'Price / value at $20',                   pct:16, q:'pricier than drugstore and runs out quickly' },
+  { theme:'Stops working after a few weeks',        pct:11, q:'worked at first then my body adjusted' },
+];
+const langTags = [
+  ['smells like perfume',5],['lasts all day',5],['glides on smoothly',3],['get compliments',4],
+  ['wish I could get the matching…',4],['smells incredible',4],['actually works',4],
+  ['48-hour',3],['no white marks',3],['no lasting power',3],['wears off',3],
+  ['transfers to clothes',2],['feels luxurious',3],['worth the splurge',2],
+];
+// verbatim where marked; sources real (Jun 2026)
+const topReviews = [
+  { r:5, scent:'Santal & Vetiver', src:'saltandstone.com', t:'My only deodorant from now on', b:'This will be the only deodorant I purchase from now on!' },
+  { r:5, scent:'Neroli & Basil', src:'saltandstone.com', t:'No reapplying needed', b:"I've never had to reapply this, even after multiple classes!" },
+  { r:5, scent:'Santal & Vetiver', src:'PureWow', t:'Like putting on perfume', b:"I feel like I'm putting on perfume rather than deodorant. It glides on smoothly, doesn't leave residue, and keeps me feeling fresh all day." },
+  { r:4, scent:'Neroli & Basil', src:'The Quality Edit', t:'Smooth, and it works', b:"It's smooth (not chalky), non-toxic, aluminum-free, and actually works. People have stopped to ask me what scent I'm wearing." },
+  { r:2, scent:'Black Rose & Oud', src:'Reviewed.com', t:'Beautiful but too strong', b:'Black Rose & Oud, though lovely, was too strong and gave me a headache after a while.' },
+  { r:2, scent:'—', src:'retailer review', t:'No lasting power', b:'While the product smells good, it has no lasting power, so it renders itself useless.' },
+];
+const reports = [
+  { key:'brief', name:'Client Call Brief — this week', meta:'PDF · 1-page brief', date:'Jun 16, 2026', desc:'What changed, top 3 insights, tests to approve, client questions, risks, next action.', featured:true },
+  { key:'teardown', name:'Competitive Teardown — Q2 2026', meta:'PDF · 6 brands', date:'Jun 14, 2026', desc:'Six-brand teardown: pricing, hero products, offer architecture, on-site structure.' },
+  { key:'reviews', name:'Review Mining Digest — June', meta:'PDF · sentiment + themes', date:'Jun 13, 2026', desc:'Sentiment by source, love/pain themes, language patterns and sample verbatim.' },
+  { key:'playbook', name:'Post-Acquisition Growth Playbook', meta:'PDF · strategy', date:'Jun 10, 2026', desc:'Advent-context strategy: protect the scent moat, grow AOV and subscription depth.' },
+  { key:'subscription', name:'Subscription Optimization Brief', meta:'PDF · test plan', date:'Jun 06, 2026', desc:'How subscribe & save compares, with a prioritized LTV test plan.' },
+];
+const actions = [
+  { id:'A-001', cat:'PDP',   st:'READY',  title:'Reframe the PDP around all-day longevity', desc:'Lead the buy box with the 48-hour claim + verified social proof to neutralise the #1 objection before it forms.', ev:'Top complaint "wears off" ≈31% of negatives · Sephora 1–2★ cluster ≈9% (504/5,491)', lift:'+6–9% ATC', i:9,c:8,e:9 },
+  { id:'A-002', cat:'OFFER', st:'READY',  title:'Merchandise a scent-matched routine set', desc:'Bundle the deodorant with its matching-scent body wash + body mist as a "signature routine" — products exist but aren\'t sold as a cross-category set.', ev:'Recurring "wish I could get the matching body wash + mist" · body wash $36 / mist $45 already sold', lift:'+10–15% AOV', i:9,c:8,e:7 },
+  { id:'A-003', cat:'PDP',   st:'READY',  title:'Defuse the residue / transfer objection', desc:'Add "no white marks / dries clean" proof + a short application tip to cut the residue-and-staining 1★ cluster and returns.', ev:'2nd complaint "residue / transfer / staining" ≈22% of negatives', lift:'+2–4% retention', i:7,c:7,e:8 },
+  { id:'A-004', cat:'LTV',   st:'READY',  title:'Sharpen subscribe & save vs. the field', desc:'Test a clearer / stronger subscribe incentive — today\'s 15% trails Native (25%) and Lume (15% + free shipping for life).', ev:'Sub 15% vs Native 25% / Lume free-ship-for-life · strong repurchase intent', lift:'+3–5pt sub rate', i:8,c:7,e:8 },
+  { id:'A-005', cat:'LTV',   st:'READY',  title:'Post-purchase 1-click matching body wash', desc:'Thank-you-page upsell for the same-scent body wash — zero friction on the first conversion.', ev:'Matching-scent demand · body wash already in catalogue', lift:'+7–10% AOV', i:8,c:7,e:9 },
+  { id:'A-006', cat:'PDP',   st:'REVIEW', title:'Feature scent-compliment verbatim above ATC', desc:'Curate real "people ask what scent I\'m wearing" quotes by the buy box — scent is the dominant purchase driver.', ev:'Scent praise in ≈88% of positive reviews', lift:'+4–6% CVR', i:7,c:8,e:9 },
+  { id:'A-007', cat:'OFFER', st:'REVIEW', title:'Add a cost-per-use value anchor', desc:'Reframe $20 as "~$0.27/use · ~3 months" with a "worth the splurge" pull-quote to soften the premium objection.', ev:'Price/value ≈16% of negatives: "pricier than drugstore"', lift:'+3–5% CVR', i:7,c:6,e:9 },
+  { id:'A-008', cat:'MERCH', st:'REVIEW', title:'Route the existing scent quiz into the routine set', desc:'They already run a scent-finder quiz — wire its result into the matching-scent routine bundle instead of a single stick.', ev:'Quiz live at /pages/quiz · matching-scent demand', lift:'+8–11% quiz CVR', i:7,c:6,e:7 },
+  { id:'A-009', cat:'MERCH', st:'TEST',   title:'Cart-drawer "complete the scent" cross-sell', desc:'Same-scent cross-sell strip in the cart drawer to lift attach rate without disrupting checkout.', ev:'Matching-scent / layering intent', lift:'+4–6% attach', i:7,c:7,e:8 },
+  { id:'A-010', cat:'OFFER', st:'REVIEW', title:'Test the $50 free-shipping threshold', desc:'Threshold sits well above Native ($10) and Lume ($25); test a lower bar or a progress-to-free-shipping cue.', ev:'Free-ship $50+ vs Native $10+ / Lume $25+', lift:'+2–4% CVR', i:6,c:6,e:8 },
+  { id:'A-011', cat:'MERCH', st:'REVIEW', title:'Elevate the founder-athlete story', desc:'Surface Nima Jalali\'s pro-snowboarder origin to bridge the "clean" vs "actually works" credibility gap.', ev:'Longevity skepticism · underused founder equity vs Lume\'s clinical claim', lift:'+2–4% CVR', i:6,c:5,e:7 },
+  { id:'A-012', cat:'LTV',   st:'REVIEW', title:'Subscriber-only seasonal scent drops', desc:'Early / exclusive limited scents for subscribers to cut churn and raise subscription value.', ev:'Scent-as-identity behaviour · Native seasonal-drop precedent', lift:'-2–3pt churn', i:7,c:5,e:5 },
+];
+const feedSeed = [
+  { t:'14:36', a:'System', m:'Strategic event ingested · Advent acquisition flagged for synthesis' },
+  { t:'14:32', a:'Pattern Detector', m:'Detected "longevity concern" in 23 new reviews' },
+  { t:'14:28', a:'Test Scorer', m:'Re-ranked actionables · A-001 → ICE 26 (top)' },
+  { t:'14:21', a:'Review Miner', m:'Synced 47 new Sephora reviews (4.5★ · 5,491 total)' },
+  { t:'14:18', a:'Competitor Scanner', m:'Native holding 25% subscribe & save' },
+  { t:'14:11', a:'Pattern Detector', m:'New pattern "masculine clean" (8 mentions)' },
+  { t:'13:58', a:'Competitor Scanner', m:'Necessaire promoted "Body Trio" to PDP hero' },
+  { t:'13:47', a:'Hypothesis Gen', m:'Created A-012 · subscriber-only scent drops' },
+  { t:'13:31', a:'Competitor Scanner', m:'Necessaire deodorant holding at $24' },
+  { t:'13:12', a:'Review Miner', m:'Synced 31 new Amazon reviews' },
+  { t:'12:54', a:'Pattern Detector', m:'New pattern "matching scent" (40 mentions)' },
+  { t:'12:41', a:'Competitor Scanner', m:'Lume launched "Starter Pack" bundle offer' },
+  { t:'12:33', a:'Test Scorer', m:'Scored A-001..A-010 · avg ICE 7.4' },
+  { t:'12:02', a:'Competitor Scanner', m:'Hume — no change detected (5/5 monitored)' },
+];
+
+/* ============================ HELPERS ============================ */
+const catLabel = { PDP:'PDP/Copy', OFFER:'Offer', LTV:'Subscription/LTV', MERCH:'Merchandising' };
+const stLabel  = { READY:'Ready to build', REVIEW:'Needs review', TEST:'In test', DONE:'Completed' };
+const stAction = { READY:'ship to test queue ▸', REVIEW:'open in review ▸', TEST:'view live results ▸', DONE:'view summary ▸' };
+
+/* ============================ HOME RENDER ============================ */
+el('home-pipeline').innerHTML = pipeline.map((p,i)=>`
+  <div class="pipe-node" data-i="${i}">
+    <div class="flex items-center justify-between mb-3">
+      <span class="pipe-ic">${p.ic}</span>
+      <span class="pipe-num text-[10px] font-mono text-fog-faint">0${i+1}</span>
+    </div>
+    <div class="text-[13.5px] font-semibold text-paper leading-snug mb-1.5">${p.n}</div>
+    <div class="text-[11px] text-fog leading-snug mb-3" style="min-height:44px">${p.s}</div>
+    <div class="text-[10px] font-mono text-blue-400 tnum pt-2.5 border-t border-line">${p.m}</div>
+  </div>${i<pipeline.length-1?`<div class="pipe-conn"><span class="pipe-spark" style="animation-delay:${(i*0.42).toFixed(2)}s"></span></div>`:''}`).join('');
+
+const focusIcons = [ICONS.cro, ICONS.funnel, ICONS.offer, ICONS.merch, ICONS.postp, ICONS.sub];
+el('focus').innerHTML = focusAreas.map((f,i)=>`
+  <div class="focus-cell bg-ink-900 p-6 group">
+    <div class="flex items-center justify-between mb-4">
+      <span class="focus-ic text-blue-400">${focusIcons[i]}</span>
+      <span class="text-[11px] font-mono text-fog-faint">0${i+1}</span>
+    </div>
+    <div class="text-[15px] font-semibold text-paper mb-2 leading-snug">${f.t}</div>
+    <div class="text-[12.5px] text-fog leading-relaxed">${f.d}</div>
+  </div>`).join('');
+
+// monitoring marquee
+const marqItems = ['Continuously monitoring', ...clients.map(c=>c.name), 'Source-backed', 'Refreshed weekly'];
+const marqRun = marqItems.map((t,i)=>`<span class="inline-flex items-center gap-5 pr-5"><span class="${i===0?'text-fog':'text-fog-dim'}">${t}</span><span class="text-blue-400 text-[7px]">◆</span></span>`).join('');
+el('marq').innerHTML = marqRun + marqRun;
+
+function clientCardHome(c){
+  return `<button onclick="go('${c.id}')" class="text-left panel rounded p-4 hover:border-fog-faint transition group">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-[10px] font-mono uppercase kicker ${c.live?'text-paper':'text-fog-dim'} flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${c.live?'bg-blue dot-live':'bg-fog-faint'}"></span>${c.status}</span>
+      <span class="text-fog-faint group-hover:text-paper transition">→</span>
+    </div>
+    <div class="text-[15px] font-semibold text-paper">${c.name}</div>
+    <div class="text-[11px] text-fog-dim mt-0.5">${c.cat}</div>
+    ${c.live?`<div class="text-[11px] font-mono text-fog mt-3">${c.comp} competitors · ${c.ready} actionables ready</div>`:`<div class="text-[11px] font-mono text-fog-dim mt-3">first cycle in ~${c.eta}</div>`}
+  </button>`;
+}
+el('home-clients').innerHTML = clients.map(clientCardHome).join('');
+
+/* ============================ CLIENT RAIL ============================ */
+function renderRail(activeId){
+  el('clients').innerHTML = clients.map(c=>{
+    const on = c.id===activeId;
+    return `<button onclick="go('${c.id}')" class="w-full text-left px-3 py-2.5 rounded-sm flex items-center gap-2.5 transition ${on?'bg-ink-800':'hover:bg-ink-850'}">
+      <span class="w-1.5 h-1.5 rounded-full shrink-0 ${c.live?'bg-blue dot-live':'bg-fog-faint'}"></span>
+      <span class="flex-1 min-w-0">
+        <span class="block text-[12.5px] truncate ${on?'text-paper font-semibold':'text-fog-bright'}">${c.name}</span>
+        <span class="block text-[10px] font-mono uppercase kicker ${c.live?'text-fog':'text-fog-dim'}">${c.status}</span>
+      </span>
+      ${on?'<span class="text-blue-400 text-[11px]">●</span>':''}
+    </button>`;
+  }).join('');
+}
+
+/* ============================ SALT & STONE RENDER ============================ */
+// positioning map
+el('posmap').innerHTML = competitors.map(c=>{
+  const sz = c.you?14:9;
+  return `<div class="absolute group" style="left:calc(${c.x}% - ${sz/2}px); bottom:calc(${c.y}% - ${sz/2}px);">
+    <span class="block rounded-full ${c.you?'bg-blue':'bg-transparent border border-fog'}" style="width:${sz}px;height:${sz}px;${c.you?'box-shadow:0 0 0 4px rgba(47,107,255,.22)':''}"></span>
+    <span class="absolute left-1/2 -translate-x-1/2 top-full mt-1 whitespace-nowrap text-[9.5px] font-mono ${c.you?'text-blue-400 font-semibold':'text-fog-dim'}">${c.brand}</span>
+  </div>`;
+}).join('');
+
+// competitive strength heatmap (darker blue = stronger)
+function heat(v){ const op=(v/100*0.82+0.05).toFixed(3); return `<td class="px-2 py-2.5 text-center"><span class="inline-flex items-center justify-center w-9 h-7 rounded text-[11px] font-mono tnum ${v>=58?'text-paper':'text-fog'}" style="background:rgba(47,107,255,${op})">${v}</span></td>`; }
+el('matrix').innerHTML = competitors.map(c=>`
+  <tr class="${c.you?'bg-ink-850':''} hover:bg-ink-850/40 transition">
+    <td class="px-4 py-2.5"><span class="font-semibold ${c.you?'text-paper':'text-fog-bright'}">${c.brand}</span>${c.you?' <span class="text-[9px] font-mono uppercase kicker text-blue-400 border border-blue/50 rounded px-1 ml-1">you</span>':''}<div class="text-[10px] font-mono text-fog-dim mt-0.5">${c.price}</div></td>
+    ${heat(c.tier)}${heat(c.sensory)}${heat(c.perf)}${heat(c.bundle)}${heat(c.sub)}${heat(c.design)}${heat(c.sent)}
+  </tr>`).join('');
+
+// hero products
+el('hero-grid').innerHTML = heroProducts.map(h=>`
+  <div class="panel rounded p-5 ${h.you?'border-blue/50':''}">
+    <div class="flex items-center justify-between mb-3">
+      <span class="text-[14px] font-bold ${h.you?'text-paper':'text-fog-bright'}">${h.brand}</span>
+      ${h.you?'<span class="text-[9px] font-mono uppercase kicker text-blue-400 border border-blue/50 rounded px-1.5 py-px">you</span>':`<span class="text-[10px] font-mono text-fog-dim">${h.fmt.split(' · ')[0]}</span>`}
+    </div>
+    <div class="text-[13px] text-fog mb-1">${h.name}</div>
+    <div class="flex items-baseline gap-2 mb-3">
+      <span class="text-[26px] font-bold font-mono text-paper tnum leading-none">${h.price}</span>
+      <span class="text-[11px] font-mono text-fog-dim">${h.use}</span>
+    </div>
+    <p class="text-[12px] text-fog leading-relaxed mb-3 min-h-[34px]">${h.claim}</p>
+    <div class="space-y-1.5 pt-3 border-t border-line text-[11px] font-mono">
+      <div class="flex justify-between"><span class="text-fog-dim">size</span><span class="text-fog-bright">${h.size}</span></div>
+      <div class="flex justify-between"><span class="text-fog-dim">scents</span><span class="text-fog-bright">${h.scents}</span></div>
+      <div class="flex justify-between"><span class="text-fog-dim">format</span><span class="text-fog-bright">${h.fmt}</span></div>
+    </div>
+  </div>`).join('');
+
+// website compare
+function cell(v,you){
+  const yes = v==='yes', no = v==='no';
+  const mark = yes?`<span class="${you?'text-blue-400':'text-paper'}">●</span>`:no?'<span class="text-fog-faint">○</span>':`<span class="${you?'text-blue-400':'text-fog-bright'}">${v}</span>`;
+  return `<td class="px-3 py-3 ${you?'bg-ink-850':''} text-[12px] font-mono">${mark}</td>`;
+}
+el('webcompare').innerHTML = webCompare.map(r=>`
+  <tr class="hover:bg-ink-850/40 transition">
+    <td class="px-4 py-3 text-fog">${r.a}</td>
+    ${cell(r.ss,true)}${cell(r.ne,false)}${cell(r.na,false)}${cell(r.lu,false).replace('px-3','px-4')}
+  </tr>`).join('');
+
+// review mining
+function themeRow(o,up){
+  return `<div class="group">
+    <div class="flex items-center justify-between gap-2 mb-1.5">
+      <span class="text-[12.5px] font-medium text-fog-bright group-hover:text-paper transition">${o.theme}</span>
+      <span class="text-[10px] font-mono ${up?'text-blue-400':'text-fog'} tnum shrink-0">${o.pct}%</span>
+    </div>
+    <div class="h-1 bg-ink-700 rounded overflow-hidden mb-1.5"><div class="h-full ${up?'bg-blue':'bg-fog'} rounded" style="width:${o.pct}%"></div></div>
+    <div class="text-[11px] text-fog-dim italic">"${o.q}"</div>
+  </div>`;
+}
+el('love').innerHTML = love.map(o=>themeRow(o,true)).join('');
+el('pain').innerHTML = pain.map(o=>themeRow(o,false)).join('');
+const sz = {5:'text-[15px] text-paper',4:'text-[13px] text-fog-bright',3:'text-[12px] text-fog',2:'text-[11px] text-fog-dim'};
+el('lang').innerHTML = langTags.map(([w,f])=>`<span class="font-mono ${sz[f]} border border-line rounded-full px-3 py-1 hover:border-fog-faint transition">${w}</span>`).join('');
+
+// top reviews
+function stars(r){ let s=''; for(let i=0;i<5;i++) s+= i<r?'<span class="text-blue-400">★</span>':'<span class="text-fog-faint">★</span>'; return s; }
+el('topreviews').innerHTML = topReviews.map(rv=>`
+  <div class="panel rounded p-5 flow">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-[12px] tracking-wide">${stars(rv.r)}</span>
+      <span class="text-[10px] font-mono text-fog-dim">${rv.src}</span>
+    </div>
+    <div class="text-[13.5px] font-semibold text-paper mb-1.5">${rv.t}</div>
+    <p class="text-[12px] text-fog leading-relaxed mb-3">${rv.b}</p>
+    <span class="text-[10px] font-mono uppercase kicker text-fog-dim border border-line rounded-full px-2 py-0.5">${rv.scent}</span>
+  </div>`).join('');
+
+// reports
+const pdfIcon = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" class="text-blue-400"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>`;
+el('reports').innerHTML = reports.map(r=>{
+  const act = r.key==='brief' ? 'openBrief()' : "openReport('"+r.key+"')";
+  return `
+  <button onclick="${act}" class="panel rounded p-5 flex items-start gap-4 text-left w-full hover:border-fog-faint transition group ${r.featured?'border-l-[3px] border-l-blue sm:col-span-2':''}">
+    <span class="shrink-0 mt-0.5 opacity-80 group-hover:opacity-100 transition">${pdfIcon}</span>
+    <div class="flex-1 min-w-0">
+      <div class="flex items-center gap-2">
+        <div class="text-[14px] font-semibold text-paper leading-snug">${r.name}</div>
+        ${r.featured?'<span class="text-[9px] font-mono uppercase kicker text-blue-400 border border-blue/40 rounded-full px-2 py-0.5">generate</span>':''}
+      </div>
+      <div class="text-[12px] text-fog leading-relaxed mt-1 mb-2">${r.desc}</div>
+      <div class="flex items-center justify-between">
+        <span class="text-[10px] font-mono text-fog-dim">${r.meta} · ${r.date}</span>
+        <span class="text-[11px] font-mono text-blue-400 group-hover:text-paper transition">${r.featured?'generate brief ↓':'download ↓'}</span>
+      </div>
+    </div>
+  </button>`;
+}).join('');
+
+// actionables
+function abar(l,v){ return `<div class="flex items-center gap-1"><span class="text-[8px] font-mono text-fog-faint w-2">${l}</span><div class="w-7 h-1 rounded bg-ink-700 overflow-hidden"><div class="h-full bg-fog" style="width:${v*10}%"></div></div><span class="text-[9px] font-mono text-fog-bright tnum">${v}</span></div>`; }
+function tallBar(l,v){ return `<div class="flex flex-col gap-1.5"><div class="flex items-center justify-between gap-3"><span class="text-[9px] font-mono uppercase kicker text-fog-dim">${l}</span><span class="text-[12px] font-mono text-paper tnum font-semibold">${v}<span class="text-fog-dim text-[10px]">/10</span></span></div><div class="h-2 rounded bg-ink-700 overflow-hidden" style="width:96px"><div class="h-full bg-blue rounded" style="width:${v*10}%"></div></div></div>`; }
+const METRICS = { ATC:'add-to-cart rate', AOV:'avg order value', CVR:'conversion rate', LTV:'lifetime value', attach:'attach rate', churn:'churn', retention:'retention' };
+const OWNER = { PDP:'Parah · CRO', OFFER:'Parah · Offer', LTV:'Parah · Lifecycle', MERCH:'Parah · Merch' };
+const NEXT  = { READY:'Build variant + QA', REVIEW:'Confirm scope with client', TEST:'Monitor live results', DONE:'Summarize learnings' };
+function confLabel(c){ return c>=8?'High':c>=6?'Medium':'Lower'; }
+function srcTrail(h){
+  const comp = /Native|Lume|N[eé]cessaire|Megababe|Hume|competitor/i.test(h.ev);
+  const chips = ['Customer reviews']; if(comp) chips.push('Competitor scan');
+  return chips.map(s=>`<span class="text-[9px] font-mono text-fog-dim border border-line rounded px-1.5 py-px">${s}</span>`).join('')
+    + `<span class="text-[9px] font-mono text-blue-400 border border-blue/30 rounded px-1.5 py-px">conf ${confLabel(h.c)}</span>`;
+}
+
+(function renderTopAction(){
+  const h = actions.map(x=>({...x,total:x.i+x.c+x.e})).sort((a,b)=>b.total-a.total)[0];
+  const parts = h.lift.split(' '); const metric = parts.length>1?parts.pop():''; const val = parts.join(' ');
+  el('top-action').innerHTML = `<article class="panel hud rounded border-l-[3px] border-l-blue p-6">
+    <div class="text-[10px] font-mono uppercase kicker text-blue-400 mb-3">◆ Top play · highest-priority test · ICE ${h.total} / 30</div>
+    <div class="grid md:grid-cols-[1fr_auto] gap-6 items-start">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="font-mono text-[11px] font-bold text-paper">${h.id}</span>
+          <span class="text-[9px] font-mono uppercase kicker text-fog-dim border border-line rounded px-1.5 py-px">${catLabel[h.cat]}</span>
+          <span class="text-[9px] font-mono uppercase kicker text-paper flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-blue dot-live"></span>${stLabel[h.st]}</span>
+        </div>
+        <h3 class="text-[18px] font-bold text-paper leading-snug mb-2">${h.title}</h3>
+        <p class="text-[12.5px] text-fog-bright leading-relaxed mb-3">${h.desc}</p>
+        <div class="mb-3">
+          <div class="text-[9px] font-mono uppercase kicker text-fog-dim mb-1">Evidence trail</div>
+          <div class="text-[11px] font-mono text-fog leading-snug mb-2">${h.ev}</div>
+          <div class="flex flex-wrap items-center gap-1.5">${srcTrail(h)}</div>
+        </div>
+        <div class="flex items-center gap-5 text-[10px] font-mono text-fog-dim mb-4">
+          <span>owner <span class="text-fog">${OWNER[h.cat]}</span></span>
+          <span>next <span class="text-fog">${NEXT[h.st]}</span></span>
+        </div>
+        <div class="flex items-end gap-5 flex-wrap">${tallBar('Impact',h.i)}${tallBar('Confidence',h.c)}${tallBar('Ease',h.e)}</div>
+      </div>
+      <div class="shrink-0 border border-blue/40 rounded-lg px-5 py-4 text-center md:min-w-[160px] bg-blue/[0.08]">
+        <div class="text-[9px] font-mono uppercase kicker text-blue-400 mb-1.5">expected lift</div>
+        <div class="text-[32px] font-bold font-mono text-blue-400 leading-none tnum">${val}</div>
+        <div class="text-[11px] font-mono text-fog mt-1.5">${METRICS[metric]||metric}</div>
+      </div>
+    </div>
+    <div class="flex items-center justify-end gap-2 mt-4 pt-4 border-t border-line">
+      <button class="text-[11px] font-mono uppercase kicker text-fog hover:text-paper border border-line hover:border-fog rounded px-3 py-1.5 transition">view full brief →</button>
+      <button class="text-[11px] font-mono uppercase kicker font-semibold text-white bg-blue hover:bg-blue-600 rounded px-3 py-1.5 transition">ship to test queue ▸</button>
+    </div>
+  </article>`;
+})();
+
+el('action-list').innerHTML = actions.map(h=>({...h,total:h.i+h.c+h.e})).sort((a,b)=>b.total-a.total).map(h=>`
+  <article class="panel rounded p-4 hover:border-fog-faint transition group flow">
+    <div class="flex items-center justify-between mb-1.5">
+      <div class="flex items-center gap-1.5">
+        <span class="font-mono text-[10px] font-bold text-fog-bright">${h.id}</span>
+        <span class="text-[8px] font-mono uppercase kicker text-fog-dim border border-line rounded px-1">${catLabel[h.cat]}</span>
+      </div>
+      <span class="text-[8px] font-mono uppercase kicker text-fog flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full ${h.st==='TEST'?'bg-blue dot-live':h.st==='READY'?'bg-blue':'bg-fog-faint'}"></span>${stLabel[h.st]}</span>
+    </div>
+    <h3 class="text-[12.5px] font-semibold text-paper leading-snug mb-1">${h.title}</h3>
+    <p class="text-[11px] text-fog leading-snug mb-2">${h.desc}</p>
+    <div class="pt-2 border-t border-line mb-2">
+      <div class="text-[9px] font-mono uppercase kicker text-fog-dim mb-1">Evidence trail</div>
+      <div class="text-[10px] font-mono text-fog leading-snug mb-1.5">${h.ev}</div>
+      <div class="flex flex-wrap items-center gap-1.5">${srcTrail(h)}</div>
+    </div>
+    <div class="flex items-center justify-between text-[9px] font-mono text-fog-dim mb-2">
+      <span>owner <span class="text-fog">${OWNER[h.cat]}</span></span>
+      <span>next <span class="text-fog">${NEXT[h.st]}</span></span>
+    </div>
+    <div class="flex items-center justify-between pt-2 border-t border-line">
+      <div class="flex items-center gap-2">${abar('I',h.i)}${abar('C',h.c)}${abar('E',h.e)}<span class="text-[10px] font-mono text-paper tnum ml-0.5">ICE ${h.total}</span></div>
+      <span class="text-[10px] font-mono text-fog-bright">${h.lift}</span>
+    </div>
+    <div class="flex gap-2 mt-2">
+      <button class="flex-1 text-[10px] font-mono uppercase kicker text-fog hover:text-paper border border-line hover:border-fog rounded py-1 transition">→ brief</button>
+      <button class="flex-1 text-[10px] font-mono uppercase kicker text-fog hover:text-paper border border-line hover:border-fog rounded py-1 transition">${stAction[h.st]}</button>
+    </div>
+  </article>`).join('');
+
+// feed
+function renderFeed(flashFirst){
+  el('feed').innerHTML = feedSeed.map((e,i)=>`<div class="flex gap-2 leading-snug rounded px-1 -mx-1 ${flashFirst&&i===0?'flash':''}">
+    <span class="text-fog-faint shrink-0">${e.t}</span>
+    <div class="min-w-0"><span class="text-paper font-semibold">${e.a}</span><span class="text-fog"> · ${e.m}</span></div>
+  </div>`).join('');
+}
+renderFeed();
+
+// synthesis variants
+const synthVariants = [
+  'Post-acquisition (Advent, Mar 2026) the mandate is premium scale — and the data points one way. Salt & Stone owns scent (praised in ≈88% of positive reviews) but its conversion ceiling is trust in performance: "wears off" and residue/transfer drive most 1–2★ reviews (≈9% of Sephora ratings). Highest-leverage near-term work is proof-of-longevity on the PDP and a scent-matched routine set capturing the unmet "matching body wash + mist" demand. The site already does bundles, a scent quiz and subscription well — the gap is messaging, not features.',
+  'Reviews are polarising: 4.9★ on-site vs 4.3–4.5★ at retail, split between "smells like perfume" and "doesn\'t last / leaves residue." Closing that gap — longevity proof and residue reassurance on the PDP — protects both conversion and the post-Advent retail expansion. These are messaging problems, not product problems.',
+  'Necessaire ($24) is the only true premium peer; mass players Native ($14) and Lume ($15) compete on price, packs and aggressive subscription (Native 25%). Salt & Stone should not chase them — its moat is designer-grade scent and design. Defend it by converting scent-love into AOV (routine sets) and LTV (a sharper subscribe & save than today\'s 15%).',
+];
+el('synth').textContent = synthVariants[0];
+
+/* ============================ SNAPSHOT · SIGNALS · CHARTS ============================ */
+const ranked = actions.map(a=>({...a,total:a.i+a.c+a.e})).sort((x,y)=>y.total-x.total);
+
+// Executive snapshot decision cards
+const snapCards = [
+  { k:'Top opportunity',     v:'Scent-matched routine set — deodorant + body wash + mist sold as one signature set', m:'A-002 · projected +10–15% AOV', tone:'up' },
+  { k:'Main risk',           v:'“Wears off” drives 31% of negative reviews and the ~9% 1–2★ retail cluster', m:'longevity objection · dents retail rating', tone:'down' },
+  { k:'Competitor movement', v:'Lume pushing starter bundles · Native holding a stronger 25% subscribe offer', m:'2 changes detected this week', tone:'flat' },
+  { k:'Fastest test',        v:'Add 48-hour proof + a real review quote directly above the add-to-cart', m:'A-001 · ICE 26 · low build effort', tone:'up' },
+];
+el('snapshot').innerHTML = snapCards.map(s=>`
+  <div class="panel rounded p-4">
+    <div class="text-[10px] font-mono uppercase kicker ${s.tone==='down'?'text-fog':'text-blue-400'} mb-1.5">${s.tone==='up'?'▲ ':s.tone==='down'?'▼ ':''}${s.k}</div>
+    <div class="text-[13.5px] text-paper leading-snug mb-2">${s.v}</div>
+    <div class="text-[10px] font-mono text-fog-dim">${s.m}</div>
+  </div>`).join('');
+
+const GHOST_BTN = 'text-[11px] font-mono uppercase kicker text-fog hover:text-paper border border-line hover:border-fog rounded px-3 py-1.5 transition';
+const PRIMARY_BTN = 'text-[11px] font-mono uppercase kicker font-semibold text-white bg-blue hover:bg-blue-600 rounded px-3 py-1.5 transition';
+function decisionState(){ try{ return localStorage.getItem('parah_ss_a001'); }catch(e){ return null; } }
+function renderDecision(){
+  const s = decisionState(); let inner;
+  if(s==='approved'){
+    inner = `<div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-[10px] font-mono uppercase kicker text-blue-400 mb-1 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-blue dot-live"></span>Approved · queued to build</div>
+        <div class="text-[13.5px] text-paper">A-001 PDP longevity test sent to the build queue <span class="text-fog-dim font-mono">· just now</span></div>
+      </div>
+      <div class="flex gap-2 shrink-0">
+        <button onclick="undoDecide()" class="${GHOST_BTN}">undo</button>
+        <a href="#sec-actions" class="${GHOST_BTN}">view in queue →</a>
+      </div>
+    </div>`;
+  } else if(s==='deferred'){
+    inner = `<div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-[10px] font-mono uppercase kicker text-fog mb-1">Deferred · will resurface next scan</div>
+        <div class="text-[13.5px] text-paper">A-001 held — it'll reappear here on the next 6h scan unless dismissed.</div>
+      </div>
+      <div class="flex gap-2 shrink-0">
+        <button onclick="undoDecide()" class="${GHOST_BTN}">undo</button>
+        <button onclick="decide('approved')" class="${PRIMARY_BTN}">approve now ▸</button>
+      </div>
+    </div>`;
+  } else {
+    inner = `<div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="text-[10px] font-mono uppercase kicker text-blue-400 mb-1">Decision needed</div>
+        <div class="text-[13.5px] text-paper">Approve the PDP longevity copy test <span class="font-mono text-fog">(A-001)</span> — projected <span class="text-blue-400 font-semibold">+6–9% add-to-cart</span></div>
+      </div>
+      <div class="flex gap-2 shrink-0">
+        <button onclick="decide('deferred')" class="${GHOST_BTN}">defer</button>
+        <button onclick="decide('approved')" class="${PRIMARY_BTN}">approve test ▸</button>
+      </div>
+    </div>`;
+  }
+  el('decision').innerHTML = `<div class="panel hud rounded border-l-[3px] border-l-blue p-4">${inner}</div>`;
+}
+function decide(kind){
+  try{ localStorage.setItem('parah_ss_a001', kind); }catch(e){}
+  renderDecision();
+  const msg = kind==='approved' ? 'Approved A-001 — queued to build' : 'Deferred A-001 — will resurface next scan';
+  if(typeof feedSeed!=='undefined'){ feedSeed.unshift({ t:(typeof clock==='function'?clock():'now'), a:'A. Cowan', m:msg }); if(feedSeed.length>22) feedSeed.pop(); if(typeof renderFeed==='function') renderFeed(true); }
+  toast(kind==='approved' ? 'Test approved · added to build queue' : 'Test deferred to next scan');
+}
+function undoDecide(){ try{ localStorage.removeItem('parah_ss_a001'); }catch(e){} renderDecision(); toast('Decision reset'); }
+function toast(msg){
+  let t=document.getElementById('toast');
+  if(!t){ t=document.createElement('div'); t.id='toast'; t.className='fixed bottom-5 right-5 panel rounded px-4 py-3 text-[12px] text-paper'; t.style.cssText='position:fixed;z-index:60;transition:opacity .35s, transform .35s'; document.body.appendChild(t); }
+  t.innerHTML = `<span class="text-blue-400 mr-2">✓</span>${msg}`;
+  t.style.opacity='1'; t.style.transform='translateY(0)';
+  clearTimeout(window.__toastT); window.__toastT=setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateY(8px)'; }, 2800);
+}
+renderDecision();
+
+const POV = 'Salt &amp; Stone should not fight Native or Lume on price. The defensible moat is scent-as-identity plus credible performance proof — so the first move is to neutralise the “wears off” objection on the PDP without diluting the luxury positioning. That means proof and social proof, not discounting. Bundling and subscription are the AOV/LTV upside once the performance objection is answered.';
+el('pov').innerHTML = `<div class="panel rounded p-5">
+  <div class="flex items-center gap-2 mb-2"><span class="text-[10px] font-mono uppercase kicker text-blue-400">Parah POV</span><span class="text-[10px] font-mono text-fog-dim">· analyst note, not auto-generated</span></div>
+  <p class="text-[13.5px] text-fog-bright leading-relaxed italic">${POV}</p>
+</div>`;
+
+// What changed since last scan
+const changes = [
+  { type:'Competitor', txt:'Lume launched a “Starter Pack” bundle as its hero offer', when:'2d ago' },
+  { type:'Competitor', txt:'Native holding 25% subscribe &amp; save (vs. our 15%)', when:'2d ago' },
+  { type:'Reviews',    txt:'“Longevity / wears off” mentions rising — 23 newly flagged this scan', when:'today' },
+  { type:'Reviews',    txt:'New language pattern detected: “masculine clean” (8 mentions)', when:'today' },
+  { type:'Actionables',txt:'A-001 re-ranked to #1 (ICE 26) · A-012 newly generated', when:'14m ago' },
+  { type:'Scoring',    txt:'A-004 confidence revised 7 → 8 after competitor subscribe check', when:'14m ago' },
+];
+el('changes').innerHTML = changes.map(c=>`
+  <div class="panel rounded px-4 py-3 flex items-start gap-3">
+    <span class="text-[9px] font-mono uppercase kicker text-blue-400 border border-blue/40 rounded px-1.5 py-0.5 mt-0.5 shrink-0 w-[88px] text-center">${c.type}</span>
+    <div class="flex-1 min-w-0 text-[12.5px] text-paper leading-snug">${c.txt}</div>
+    <span class="text-[10px] font-mono text-fog-dim shrink-0">${c.when}</span>
+  </div>`).join('');
+el('scan-summary').textContent = 'last 6h · 2 competitor moves · 23 new review signals · 1 new test';
+
+// ICE priority chart
+el('ice-chart').innerHTML = ranked.map(a=>`
+  <div class="flex items-center gap-2" title="${a.title}">
+    <span class="text-[9px] font-mono text-fog-dim w-9 shrink-0">${a.id}</span>
+    <div class="flex-1 h-3.5 bg-ink-700 rounded-sm overflow-hidden"><div class="h-full ${a.st==='READY'?'bg-blue':'bg-blue/50'} rounded-sm" style="width:${(a.total/30*100).toFixed(0)}%"></div></div>
+    <span class="text-[10px] font-mono text-paper tnum w-6 text-right shrink-0">${a.total}</span>
+  </div>`).join('');
+
+// Funnel coverage
+const STAGES = ['PDP','Cart','Checkout','Post-purch','Subscription'];
+const STAGE = { 'A-001':'PDP','A-002':'PDP','A-003':'PDP','A-006':'PDP','A-007':'PDP','A-008':'PDP','A-011':'PDP','A-009':'Cart','A-010':'Checkout','A-005':'Post-purch','A-004':'Subscription','A-012':'Subscription' };
+el('funnel').innerHTML = STAGES.map(st=>{
+  const items = ranked.filter(a=>STAGE[a.id]===st);
+  return `<div class="bg-ink-850 rounded p-2 min-h-[96px]">
+    <div class="text-[9px] font-mono uppercase kicker text-fog-dim mb-2 text-center leading-tight">${st}</div>
+    <div class="space-y-1">${items.length?items.map(a=>`<div class="text-[9px] font-mono text-blue-400 bg-blue/[0.10] rounded px-1 py-0.5 text-center">${a.id}</div>`).join(''):'<div class="text-[10px] font-mono text-fog-faint text-center">—</div>'}</div>
+  </div>`;
+}).join('');
+
+// Sentiment by source + positive/objection split
+const srcRatings = [['saltandstone.com',4.9],['Sephora',4.5],['Amazon',4.3]];
+el('sentiment').innerHTML = `<div class="grid sm:grid-cols-2 gap-6">
+  <div class="space-y-2.5">
+    ${srcRatings.map(s=>`<div class="flex items-center gap-2"><span class="text-[10px] font-mono text-fog w-[118px] shrink-0">${s[0]}</span><div class="flex-1 h-2 bg-ink-700 rounded overflow-hidden"><div class="h-full bg-blue rounded" style="width:${(s[1]/5*100).toFixed(0)}%"></div></div><span class="text-[10px] font-mono text-paper tnum w-8 text-right">${s[1]}★</span></div>`).join('')}
+  </div>
+  <div>
+    <div class="flex items-center justify-between text-[10px] font-mono mb-1.5"><span class="text-blue-400">positive themes</span><span class="text-fog">objections</span></div>
+    <div class="flex h-3 rounded overflow-hidden"><div class="bg-blue" style="width:68%"></div><div class="bg-ink-700" style="width:32%"></div></div>
+    <div class="flex items-center justify-between text-[10px] font-mono mt-1.5 text-fog-dim"><span>scent-led praise dominates</span><span>longevity · residue</span></div>
+  </div>
+</div>`;
+
+// Home · latest portfolio signals + decisions
+const homeSignals = [
+  { n:'47', l:'new Salt &amp; Stone reviews mined', s:'last 24h' },
+  { n:'1',  l:'competitor bundle change detected', s:'Lume · starter pack' },
+  { n:'3',  l:'actionables re-ranked', s:'A-001 → #1' },
+  { n:'1',  l:'test ready for client approval', s:'PDP longevity' },
+];
+if(el('home-signals')) el('home-signals').innerHTML = homeSignals.map(x=>`
+  <div class="panel rounded p-4">
+    <div class="text-[26px] font-bold font-mono text-paper tnum leading-none">${x.n}</div>
+    <div class="text-[12px] text-fog mt-2 leading-snug">${x.l}</div>
+    <div class="text-[10px] font-mono text-blue-400 mt-2">${x.s}</div>
+  </div>`).join('');
+const homeDec = [
+  { k:'Tests ready', v:'5', d:'across the portfolio', act:true },
+  { k:'Decisions needed', v:'1', d:'Salt &amp; Stone · PDP test', act:true },
+  { k:'Provisioning', v:'6', d:'first cycle in 2d–2w', act:false },
+];
+if(el('home-decisions')) el('home-decisions').innerHTML = homeDec.map(x=>`
+  <div class="panel rounded p-4 flex items-center justify-between ${x.act?'border-l-[3px] border-l-blue':''}">
+    <div><div class="text-[11px] font-mono uppercase kicker text-fog-dim mb-1">${x.k}</div><div class="text-[12px] text-fog">${x.d}</div></div>
+    <div class="text-[24px] font-bold font-mono ${x.act?'text-blue-400':'text-paper'} tnum">${x.v}</div>
+  </div>`).join('');
+
+/* ============================ VIEW SWITCHING ============================ */
+function go(id){
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  const main = document.querySelector('main'); main.scrollTop = 0;
+  el('nav-home').classList.toggle('text-paper', id==='home');
+
+  if(id==='home'){
+    el('view-home').classList.add('active');
+    el('crumb').style.display='none'; el('crumb-sep').style.display='none';
+    renderRail(null);
+    revealActive();
+    return;
+  }
+  const c = clients.find(x=>x.id===id);
+  el('crumb').style.display='inline'; el('crumb-sep').style.display='inline';
+  el('crumb').textContent = c.name;
+  renderRail(id);
+
+  if(id==='saltstone'){
+    el('view-saltstone').classList.add('active');
+  } else {
+    el('locked-name').textContent = c.name;
+    el('locked-status').textContent = c.status==='QUEUED'?'Queued · '+c.eta:'Provisioning · live in '+c.eta;
+    el('lk1').textContent = c.comp; el('lk2').textContent = c.feeds; el('lk3').textContent = c.ready;
+    el('view-locked').classList.add('active');
+  }
+  revealActive();
+}
+function revealActive(){ if(typeof revealVisible==='function') requestAnimationFrame(()=>revealVisible(document.querySelector('.view.active'))); }
+renderRail(null);
+
+// section tab active state on scroll
+const tabs = document.querySelectorAll('.ftab');
+const secs = document.querySelectorAll('#view-saltstone [data-sec]');
+const mainEl = document.querySelector('main');
+mainEl.addEventListener('scroll', ()=>{
+  if(!el('view-saltstone').classList.contains('active')) return;
+  let cur = secs[0]?.id;
+  secs.forEach(s=>{ if(s.getBoundingClientRect().top < 220) cur = s.id; });
+  tabs.forEach(t=> t.classList.toggle('on', t.getAttribute('href')==='#'+cur));
+});
+
+/* ============================ LIVE FX ============================ */
+let secsT = 842;
+setInterval(()=>{ secsT++; const m=Math.floor(secsT/60); el('sync').textContent=`${m}m ago`; if(el('ss-last')) el('ss-last').textContent=`${m}m`; },1000);
+
+// next-scan countdown
+let nextS = 5*3600+46*60;
+setInterval(()=>{ nextS=Math.max(0,nextS-1); const h=Math.floor(nextS/3600), m=Math.floor((nextS%3600)/60); el('ss-next').textContent=`${h}h ${String(m).padStart(2,'0')}m`; },1000);
+
+// live feed injection
+const newEvents = [
+  { a:'Review Miner', m:'Synced 6 new Salt & Stone reviews' },
+  { a:'Pattern Detector', m:'"worth the splurge" frequency +3' },
+  { a:'Competitor Scanner', m:'Necessaire price held at $22' },
+  { a:'Test Scorer', m:'A-004 confidence revised 7 → 8' },
+  { a:'Review Miner', m:'Sentiment recompute · pain "price" 19%' },
+];
+let ne=0;
+function clock(){ const d=new Date(); return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; }
+setInterval(()=>{
+  feedSeed.unshift({...newEvents[ne%newEvents.length], t:clock()});
+  if(feedSeed.length>22) feedSeed.pop();
+  renderFeed(true); ne++;
+}, 6500);
+
+/* ============================ AWWWARDS POLISH ============================ */
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const isTouch = window.matchMedia('(hover: none)').matches;
+
+// 1) cursor light — soft lerp follow, behind the glass
+(function(){
+  if(reduceMotion || isTouch) return;
+  const cur = el('cursor');
+  let tx=innerWidth/2, ty=innerHeight/2, x=tx, y=ty, shown=false;
+  addEventListener('pointermove', e=>{ tx=e.clientX; ty=e.clientY; if(!shown){ shown=true; cur.style.opacity='1'; } }, {passive:true});
+  addEventListener('pointerleave', ()=>{ cur.style.opacity='0'; shown=false; });
+  (function loop(){ x+=(tx-x)*0.14; y+=(ty-y)*0.14; cur.style.transform=`translate(${x}px,${y}px)`; requestAnimationFrame(loop); })();
+})();
+
+// 2) count-up
+function fmtNum(v,dec){ return dec ? v.toFixed(dec) : Math.round(v).toLocaleString('en-US'); }
+function countUp(node){
+  if(node.dataset.done) return; node.dataset.done='1';
+  const raw=node.dataset.count, dec=raw.indexOf('.')>-1?1:0, target=parseFloat(raw);
+  if(reduceMotion){ node.textContent=fmtNum(target,dec); return; }
+  const dur=1200, t0=performance.now();
+  (function tick(t){ const p=Math.min(1,(t-t0)/dur), e=1-Math.pow(1-p,3);
+    node.textContent=fmtNum(target*e,dec); if(p<1) requestAnimationFrame(tick); else node.textContent=fmtNum(target,dec);
+  })(t0);
+}
+
+// 3) scroll reveal (+ trigger count-up), resilient to view switching
+function showReveal(t){ t.classList.add('in'); if(t.dataset.count!==undefined) countUp(t); }
+document.querySelectorAll('#view-home > div:not(#hero), #view-saltstone [data-sec]').forEach(elm=>elm.classList.add('reveal'));
+let revealIO = null;
+function revealVisible(container){
+  if(!container) return;
+  const els = container.querySelectorAll('.reveal:not(.in), [data-count]:not([data-done])');
+  els.forEach(t=>{
+    const r = t.getBoundingClientRect();
+    if(r.top < innerHeight*0.96 && r.bottom > 0) showReveal(t);
+    else if(revealIO) revealIO.observe(t);
+  });
+}
+if(reduceMotion){
+  document.querySelectorAll('.reveal, [data-count]').forEach(showReveal);
+} else {
+  revealIO = new IntersectionObserver((entries)=>{
+    entries.forEach(e=>{ if(e.isIntersecting){ showReveal(e.target); revealIO.unobserve(e.target); } });
+  }, { root: mainEl, threshold:.12, rootMargin:'0px 0px -6% 0px' });
+  revealVisible(document.querySelector('.view.active'));
+}
+
+// 4) "continuous" pipeline — cycle the active stage so it reads as running
+(function(){
+  const pn = document.querySelectorAll('#home-pipeline .pipe-node');
+  if(!pn.length) return;
+  pn[0].classList.add('active');
+  if(reduceMotion) return;
+  let i=0;
+  setInterval(()=>{ i=(i+1)%pn.length; pn.forEach((n,k)=>n.classList.toggle('active', k===i)); }, 1500);
+})();
+
+/* ============================ TEST HISTORY (track record) ============================ */
+const testHistory = [
+  { id:'A-LAST-1', st:'CONFIRMED', cat:'PDP/Copy', when:'6w ago', title:'Bundle scent set test — deodorant + body wash + mist as “Signature Set”', hyp:'A scent-matched cross-category set captures the matching-scent demand seen in reviews.', shipped:'Added a “Signature Set” bundle module to the deodorant PDP with one-tap add.', result:'+14.2% AOV', sig:'stat-sig 95%', verdict:'variant winner' },
+  { id:'A-LAST-2', st:'CONFIRMED', cat:'PDP/Social Proof', when:'9w ago', title:'Featured scent-compliment quotes above ATC', hyp:'Surfacing “people ask what scent I’m wearing” builds scent confidence pre-purchase.', shipped:'A 3-quote scent carousel injected directly above the add-to-cart.', result:'+6.1% CVR', sig:'stat-sig 95%', verdict:'variant winner' },
+  { id:'A-LAST-3', st:'CONFIRMED', cat:'LTV/Subscription', when:'11w ago', title:'Surfaced subscribe-and-save in the buy box', hyp:'Promoting the 15% subscription against restock intent lifts opt-in.', shipped:'Expanded subscribe option with “never run out · skip anytime” framing in the buy box.', result:'+2.4pt sub rate', sig:'stat-sig 90%', verdict:'variant winner' },
+  { id:'A-LAST-4', st:'INCONCLUSIVE', cat:'MERCH', when:'8w ago', title:'Scent-finder quiz on PDP', hyp:'A short scent quiz reduces choice paralysis for first-time buyers.', shipped:'A 4-question “find your scent” quiz entry added to the PDP.', result:'-0.4% CVR', sig:'within noise', verdict:'paused' },
+  { id:'A-LAST-5', st:'CONFIRMED', cat:'POST-PURCHASE', when:'13w ago', title:'1-click matching body wash thank-you upsell', hyp:'A same-scent body wash upsell post-checkout lifts AOV with zero added friction.', shipped:'A one-click matching body wash offer on the thank-you page at 10% off.', result:'+8.7% AOV', sig:'stat-sig 95%', verdict:'variant winner' },
+  { id:'A-LAST-6', st:'INCONCLUSIVE', cat:'OFFER', when:'7w ago', title:'Cost-per-use anchor on the $20 price', hyp:'Reframing $20 as “~$0.27/use” softens the premium-price objection.', shipped:'Added “~$0.27/use · ~3 months” micro-copy beside the price.', result:'+1.1% CVR', sig:'within noise', verdict:'iterating' },
+];
+if(el('history')) el('history').innerHTML = testHistory.map(t=>{
+  const ok = t.st==='CONFIRMED';
+  return `<article class="panel rounded p-5 ${ok?'border-l-[3px] border-l-blue':''}">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="text-[9px] font-mono uppercase kicker ${ok?'text-blue-400 border-blue/40':'text-fog border-line'} border rounded-full px-2 py-0.5 flex items-center gap-1">${ok?'<span class="w-1.5 h-1.5 rounded-full bg-blue"></span>':''}${t.st}</span>
+        <span class="font-mono text-[10px] font-bold text-fog-bright">${t.id}</span>
+        <span class="text-[8px] font-mono uppercase kicker text-fog-dim border border-line rounded px-1">${t.cat}</span>
+        <span class="text-[10px] font-mono text-fog-dim">launched ${t.when}</span>
+      </div>
+      <span class="text-[14px] font-bold font-mono ${ok?'text-blue-400':'text-fog'} tnum">${t.result}</span>
+    </div>
+    <h3 class="text-[13.5px] font-semibold text-paper leading-snug mb-1">${t.title}</h3>
+    <p class="text-[11px] text-fog leading-snug mb-3">${t.hyp}</p>
+    <div class="grid sm:grid-cols-2 gap-2">
+      <div class="bg-ink-850 rounded p-3"><div class="text-[9px] font-mono uppercase kicker text-fog-dim mb-1">What we shipped</div><div class="text-[11px] text-fog leading-snug">${t.shipped}</div></div>
+      <div class="bg-ink-850 rounded p-3"><div class="text-[9px] font-mono uppercase kicker text-fog-dim mb-1">Result</div><div class="text-[11px] text-paper leading-snug"><span class="${ok?'text-blue-400':'text-fog'} font-semibold">${t.result}</span> · ${t.sig} · ${t.verdict}</div></div>
+    </div>
+  </article>`;
+}).join('');
+if(el('history-summary')) el('history-summary').innerHTML = `<div class="panel hud rounded border-l-[3px] border-l-blue p-5">
+  <div class="text-[10px] font-mono uppercase kicker text-blue-400 mb-2">Confirmed lift contribution</div>
+  <div class="flex flex-wrap items-center gap-x-8 gap-y-2 text-[13px] text-fog-bright">
+    <span><span class="text-[20px] font-bold font-mono text-blue-400 tnum">+$847K</span> incremental quarterly revenue</span>
+    <span><span class="text-[20px] font-bold font-mono text-paper tnum">4 / 6</span> tests (67%) confirmed positive</span>
+    <span><span class="text-[20px] font-bold font-mono text-paper tnum">+7.8%</span> avg confirmed lift</span>
+  </div>
+</div>`;
+
+/* ============================ CLIENT CALL BRIEF MODAL ============================ */
+function openBrief(){ const m=el('brief-modal'); if(m) m.classList.remove('hidden'); }
+function closeBrief(){ const m=el('brief-modal'); if(m) m.classList.add('hidden'); }
+addEventListener('keydown', e=>{ if(e.key==='Escape') closeBrief(); });
+
+/* ============================ REPORT GENERATION (real, print-to-PDF) ============================ */
+const REPORT_CSS = `
+@page{ margin:15mm; }
+*{ box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+html,body{ margin:0; }
+body{ font-family:'Inter',system-ui,sans-serif; color:#16181d; background:#fff; }
+.wrap{ max-width:780px; margin:0 auto; padding:24px 28px 36px; }
+.r-top{ display:flex; align-items:flex-start; justify-content:space-between; border-bottom:2px solid #0d0d0e; padding-bottom:14px; }
+.brand{ display:flex; align-items:center; gap:9px; }
+.brand svg{ height:22px; width:auto; }
+.brand svg path{ fill:#0d0d0e !important; }
+.brand .os{ font-weight:600; color:#2f6bff; font-size:13px; }
+.r-meta{ text-align:right; font:500 9.5px/1.6 'JetBrains Mono',monospace; color:#7b818a; text-transform:uppercase; letter-spacing:.1em; }
+.r-title{ font-size:30px; font-weight:800; letter-spacing:-.02em; margin:26px 0 8px; line-height:1.05; }
+.r-sub{ font-size:14px; color:#454b54; max-width:64ch; line-height:1.6; margin:0; }
+.r-tags{ font:500 10.5px 'JetBrains Mono',monospace; color:#7b818a; margin-top:14px; }
+.r-tags b{ color:#0d0d0e; }
+h2.sec{ font:600 11px 'JetBrains Mono',monospace; text-transform:uppercase; letter-spacing:.16em; color:#2f6bff; margin:30px 0 12px; break-after:avoid; }
+table{ width:100%; border-collapse:collapse; font-size:12px; }
+th{ text-align:left; font:600 9px 'JetBrains Mono',monospace; text-transform:uppercase; letter-spacing:.08em; color:#7b818a; border-bottom:1px solid #d4d8dd; padding:7px 8px; }
+td{ padding:8px; border-bottom:1px solid #edeff2; vertical-align:top; }
+tr{ break-inside:avoid; } tr.you td{ background:#eef3ff; }
+.right{ text-align:right; } .b{ font-weight:700; } .accent{ color:#2f6bff; }
+.theme{ margin:0 0 11px; break-inside:avoid; }
+.theme .top{ display:flex; justify-content:space-between; font-size:12.5px; font-weight:600; }
+.theme .bar{ height:5px; background:#edeff2; border-radius:4px; overflow:hidden; margin:5px 0; }
+.theme .bar i{ display:block; height:100%; background:#2f6bff; }
+.theme .q{ font-size:11.5px; color:#6b7280; font-style:italic; }
+.quote{ border-left:2px solid #2f6bff; padding:3px 0 3px 12px; margin:10px 0; break-inside:avoid; }
+.quote .t{ font-size:12.5px; color:#2a2e34; } .quote .m{ font:500 10px 'JetBrains Mono',monospace; color:#9aa0a8; margin-top:3px; }
+.pill{ display:inline-block; border:1px solid #d4d8dd; border-radius:20px; padding:3px 9px; font:500 10.5px 'JetBrains Mono',monospace; color:#454b54; margin:0 5px 6px 0; }
+.act{ border:1px solid #e1e4e8; border-radius:8px; padding:12px 14px; margin:0 0 10px; break-inside:avoid; }
+.act .h{ display:flex; justify-content:space-between; align-items:center; font:600 10.5px 'JetBrains Mono',monospace; color:#2f6bff; }
+.act .t{ font-weight:700; font-size:14px; margin:5px 0 4px; color:#16181d; }
+.act .d{ font-size:12px; color:#454b54; line-height:1.5; }
+.act .e{ font:500 10.5px 'JetBrains Mono',monospace; color:#7b818a; margin-top:6px; }
+.note{ background:#f5f8fc; border:1px solid #e1e4e8; border-left:3px solid #2f6bff; border-radius:6px; padding:13px 15px; font-size:13px; color:#33373d; line-height:1.6; }
+ul.ticks{ margin:8px 0; padding:0; list-style:none; font-size:12.5px; color:#33373d; }
+ul.ticks li{ padding:4px 0 4px 18px; position:relative; }
+ul.ticks li:before{ content:"▸"; color:#2f6bff; position:absolute; left:0; }
+.foot{ margin-top:30px; border-top:1px solid #d4d8dd; padding-top:10px; font:500 9px 'JetBrains Mono',monospace; color:#9aa0a8; display:flex; justify-content:space-between; text-transform:uppercase; letter-spacing:.08em; }
+`;
+function reportShell(o){
+  const logo = (document.querySelector('header svg')||{}).outerHTML || '<span class="b">PARAH</span>';
+  return '<!doctype html><html><head><meta charset="utf-8"><title>'+o.title+' — Parah Group</title>'
+    +'<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">'
+    +'<style>'+REPORT_CSS+'</style></head><body><div class="wrap">'
+    +'<div class="r-top"><div class="brand">'+logo+'<span class="os">/ OS</span></div>'
+    +'<div class="r-meta">'+o.kicker+'<br>Prepared by Parah Group<br>'+o.date+'</div></div>'
+    +'<div class="r-title">'+o.title+'</div><p class="r-sub">'+o.sub+'</p>'
+    +'<div class="r-tags">Prepared for <b>Salt &amp; Stone</b> &middot; Confidential &middot; Sourced '+o.date+'</div>'
+    +o.body
+    +'<div class="foot"><span>Parah Group — Conversion Intelligence</span><span>'+o.title+'</span></div>'
+    +'</div></body></html>';
+}
+function rpTeardown(){
+  const heroRows = heroProducts.map(h=>`<tr class="${h.you?'you':''}"><td class="b">${h.brand}${h.you?' <span class="accent">(client)</span>':''}</td><td>${h.name}</td><td class="right b">${h.price}</td><td>${h.claim}</td></tr>`).join('');
+  const scoreRows = competitors.map(c=>`<tr class="${c.you?'you':''}"><td class="b">${c.brand}</td><td class="right">${c.price}</td><td class="right">${c.sensory}</td><td class="right">${c.perf}</td><td class="right">${c.bundle}</td><td class="right">${c.sub}</td><td class="right">${c.sent}</td></tr>`).join('');
+  const mark=(v)=> v==='yes'?'Yes':v==='no'?'—':v;
+  const webRows = webCompare.map(r=>`<tr><td class="b">${r.a}</td><td class="accent b">${mark(r.ss)}</td><td>${mark(r.ne)}</td><td>${mark(r.na)}</td><td>${mark(r.lu)}</td></tr>`).join('');
+  const body = `
+    <h2 class="sec">Positioning</h2>
+    <div class="note">${synthVariants[2]}</div>
+    <h2 class="sec">Hero product comparison</h2>
+    <table><thead><tr><th>Brand</th><th>Product</th><th class="right">Price</th><th>Positioning / claim</th></tr></thead><tbody>${heroRows}</tbody></table>
+    <h2 class="sec">Dimension scores · indexed 0–100</h2>
+    <table><thead><tr><th>Brand</th><th class="right">Price</th><th class="right">Sensory</th><th class="right">Perf.</th><th class="right">Bundling</th><th class="right">Subs.</th><th class="right">Sentiment</th></tr></thead><tbody>${scoreRows}</tbody></table>
+    <h2 class="sec">On-site / PDP teardown</h2>
+    <table><thead><tr><th>Attribute</th><th>Salt &amp; Stone</th><th>Nécessaire</th><th>Native</th><th>Lume</th></tr></thead><tbody>${webRows}</tbody></table>`;
+  return reportShell({ title:'Competitive Teardown — Q2 2026', kicker:'Competitive Intelligence', date:'June 14, 2026',
+    sub:'A six-brand teardown of the premium body-care set: pricing, hero products, offer architecture and on-site conversion structure.', body });
+}
+function rpReviews(){
+  const src=[['saltandstone.com','4.9★','20,392'],['Sephora','4.5★','5,491'],['Amazon','4.3★','297']];
+  const srcRows = src.map(s=>`<tr><td class="b">${s[0]}</td><td class="right accent b">${s[1]}</td><td class="right">${s[2]}</td></tr>`).join('');
+  const themeBlock=(arr)=>arr.map(o=>`<div class="theme"><div class="top"><span>${o.theme}</span><span class="accent">${o.pct}%</span></div><div class="bar"><i style="width:${o.pct}%"></i></div><div class="q">“${o.q}”</div></div>`).join('');
+  const pills = langTags.map(t=>`<span class="pill">${t[0]}</span>`).join('');
+  const quotes = topReviews.map(r=>`<div class="quote"><div class="t">“${r.b}”</div><div class="m">${'★'.repeat(r.r)}${'☆'.repeat(5-r.r)} · ${r.scent} · ${r.src}</div></div>`).join('');
+  const body = `
+    <h2 class="sec">Sentiment by source</h2>
+    <table><thead><tr><th>Source</th><th class="right">Rating</th><th class="right">Reviews</th></tr></thead><tbody>${srcRows}</tbody></table>
+    <div class="note" style="margin-top:12px">Polarising profile: 4.9★ on-site vs 4.3–4.5★ at retail. Themes below are drawn from a read sample — prevalence is directional, not a full scrape.</div>
+    <h2 class="sec">What customers love</h2>${themeBlock(love)}
+    <h2 class="sec">Pain points &amp; objections</h2>${themeBlock(pain)}
+    <h2 class="sec">Language patterns</h2><div>${pills}</div>
+    <h2 class="sec">Representative verbatim</h2>${quotes}`;
+  return reportShell({ title:'Review Mining Digest — June', kicker:'Voice of Customer', date:'June 13, 2026',
+    sub:'Sentiment, recurring themes and the language customers actually use across the brand site, Sephora and Amazon.', body });
+}
+function rpPlaybook(){
+  const top = actions.map(a=>({...a,total:a.i+a.c+a.e})).sort((x,y)=>y.total-x.total).slice(0,5);
+  const blocks = top.map(a=>`<div class="act"><div class="h"><span>${a.id} · ${catLabel[a.cat]}</span><span>ICE ${a.total}/30 · ${a.lift}</span></div><div class="t">${a.title}</div><div class="d">${a.desc}</div><div class="e">evidence ▸ ${a.ev}</div></div>`).join('');
+  const body = `
+    <h2 class="sec">Situation</h2>
+    <div class="note">${synthVariants[0]}</div>
+    <h2 class="sec">Strategic priorities</h2>
+    <ul class="ticks">
+      <li>Protect the scent &amp; design moat — do not chase mass players on price.</li>
+      <li>Convert scent-love into AOV via scent-matched routine sets.</li>
+      <li>Neutralise the longevity / residue objection on the PDP to lift conversion and protect retail ratings.</li>
+      <li>Deepen subscription (LTV) ahead of premium-tier and international expansion.</li>
+    </ul>
+    <h2 class="sec">Top 5 recommended tests</h2>${blocks}`;
+  return reportShell({ title:'Post-Acquisition Growth Playbook', kicker:'Strategy', date:'June 10, 2026',
+    sub:'Where to focus in the Advent post-acquisition window — backed by the competitive set and customer voice.', body });
+}
+function rpSubscription(){
+  const subRow = webCompare.find(r=>r.a==='Subscribe & save')||{};
+  const cmp=[['Salt & Stone',subRow.ss],['Nécessaire',subRow.ne],['Native',subRow.na],['Lume',subRow.lu]];
+  const cmpRows = cmp.map(c=>`<tr class="${c[0]==='Salt & Stone'?'you':''}"><td class="b">${c[0]}</td><td>${c[1]||'—'}</td></tr>`).join('');
+  const ltv = actions.filter(a=>a.cat==='LTV').map(a=>({...a,total:a.i+a.c+a.e})).sort((x,y)=>y.total-x.total);
+  const blocks = ltv.map(a=>`<div class="act"><div class="h"><span>${a.id}</span><span>ICE ${a.total}/30 · ${a.lift}</span></div><div class="t">${a.title}</div><div class="d">${a.desc}</div><div class="e">evidence ▸ ${a.ev}</div></div>`).join('');
+  const body = `
+    <h2 class="sec">Where subscription stands</h2>
+    <div class="note">Salt &amp; Stone offers 15% subscribe &amp; save, but it trails the field on incentive and prominence — Native runs 25% and Lume pairs 15% with free shipping for life. With strong repurchase intent in reviews, this is an under-worked LTV lever.</div>
+    <table style="margin-top:12px"><thead><tr><th>Brand</th><th>Subscribe &amp; save</th></tr></thead><tbody>${cmpRows}</tbody></table>
+    <h2 class="sec">Recommended LTV test plan</h2>${blocks}`;
+  return reportShell({ title:'Subscription Optimization Brief', kicker:'Lifetime Value', date:'June 6, 2026',
+    sub:'How Salt & Stone’s subscribe & save compares to the field, and the prioritized tests to lift opt-in and retention.', body });
+}
+function rpBrief(){
+  const top = actions.map(a=>({...a,total:a.i+a.c+a.e})).sort((x,y)=>y.total-x.total).slice(0,3);
+  const approve = top.map(a=>`<div class="act"><div class="h"><span>${a.id} · ${catLabel[a.cat]}</span><span>ICE ${a.total}/30 · ${a.lift}</span></div><div class="t">${a.title}</div><div class="d">${a.desc}</div><div class="e">evidence ▸ ${a.ev}</div></div>`).join('');
+  const body = `
+    <h2 class="sec">What changed this week</h2>
+    <ul class="ticks">
+      <li>Lume launched a “Starter Pack” bundle as its hero offer.</li>
+      <li>Native is holding a stronger 25% subscribe &amp; save (vs. our 15%).</li>
+      <li>“Longevity / wears off” review mentions are rising — 23 newly flagged.</li>
+      <li>Backlog re-ranked: A-001 (PDP longevity) is now the #1 test.</li>
+    </ul>
+    <h2 class="sec">Top 3 insights</h2>
+    <ul class="ticks">
+      <li><b>Scent is the moat</b> — praised in ≈88% of positive reviews; it is the reason to buy.</li>
+      <li><b>Performance is the ceiling</b> — “wears off” + residue drive most 1–2★ reviews (≈9% of Sephora ratings).</li>
+      <li><b>AOV upside is un-merchandised</b> — customers ask for the matching body wash + mist, sold but not bundled.</li>
+    </ul>
+    <h2 class="sec">Tests to approve</h2>${approve}
+    <h2 class="sec">Questions for the client</h2>
+    <ul class="ticks">
+      <li>Any brand guardrails on PDP longevity / “48-hour” claim language?</li>
+      <li>Appetite to pilot a scent-matched routine set this quarter?</li>
+      <li>Room to move subscribe &amp; save above 15% to match the category?</li>
+    </ul>
+    <h2 class="sec">Risks &amp; watch-items</h2>
+    <ul class="ticks">
+      <li>Retail rating (4.3–4.5★) trails the on-site 4.9★ — the objection is visible to shoppers.</li>
+      <li>Mass players (Native, Lume) escalating bundle + subscription aggression.</li>
+    </ul>
+    <h2 class="sec">Recommended next action</h2>
+    <div class="note">Approve <b>A-001</b> (PDP longevity proof) to ship first — highest ICE, lowest effort, directly answers the #1 objection. Queue <b>A-002</b> (scent-matched routine set) as the AOV follow-up.</div>`;
+  return reportShell({ title:'Client Call Brief — Salt & Stone', kicker:'Weekly Brief', date:'June 16, 2026',
+    sub:'A one-page brief for the next client call: what changed, the insights, the tests to approve, and the questions to ask.', body });
+}
+function buildReport(key){
+  return key==='brief'?rpBrief():key==='teardown'?rpTeardown():key==='reviews'?rpReviews():key==='playbook'?rpPlaybook():key==='subscription'?rpSubscription():reportShell({title:'Report',kicker:'',date:'',sub:'',body:''});
+}
+function openReport(key){
+  const html = buildReport(key);
+  const f=document.createElement('iframe');
+  f.style.cssText='position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;';
+  document.body.appendChild(f);
+  const cw=f.contentWindow, doc=cw.document; doc.open(); doc.write(html); doc.close();
+  let done=false; const cleanup=()=>{ if(done)return; done=true; setTimeout(()=>{ try{f.remove();}catch(e){} },300); };
+  cw.onafterprint=cleanup;
+  const fire=()=>{ try{ cw.focus(); cw.print(); }catch(e){} setTimeout(cleanup,60000); };
+  try{ cw.document.fonts.ready.then(()=>setTimeout(fire,150)); }
+  catch(e){ setTimeout(fire,600); }
+}
+</script>
+</body>
+</html>
